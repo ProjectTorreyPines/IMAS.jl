@@ -100,4 +100,48 @@ end
     source = dd.core_sources.source[findfirst(s -> s.identifier.name == "∂/∂t", dd.core_sources.source)]
     expected = -(L .- IMAS.toroidal_angular_momentum_density(cp1d_old, eqt; psi=IMAS.poloidal_flux_per_radian(cp1d))) ./ Δt
     @test source.profiles_1d[].momentum_tor ≈ expected
+
+    # the angular momentum follows the poloidal flow model of the ion rotations
+    La = IMAS.toroidal_angular_momentum_density(cp1d, eqt; poloidal_flow=:analytic)
+    @test !(La ≈ L)
+    IMAS.time_derivative_source!(dd, cp1d_old, Δt; poloidal_flow=:analytic)
+    expected = -(La .- IMAS.toroidal_angular_momentum_density(cp1d_old, eqt; poloidal_flow=:analytic, psi=IMAS.poloidal_flux_per_radian(cp1d))) ./ Δt
+    @test source.profiles_1d[].momentum_tor ≈ expected
+end
+
+@testset "rotation: radial force balance against the 2D field" begin
+    # independent of `poloidal_flux_per_radian`: with a purely toroidal flow Ω of one species, the radial force balance on the
+    # outboard midplane is E_R = (dp/dR) / (Z e n) - Ω R B_Z, and ω_E = -dΦ/dψ = E_R / (-R B_Z) since dψ/dR = -R B_Z (ψ per radian)
+    dd = rotation_sample()
+    cp1d = dd.core_profiles.profiles_1d[]
+    eqt = dd.equilibrium.time_slice[]
+    eqt1d = eqt.profiles_1d
+    rho = cp1d.grid.rho_tor_norm
+    _, _, PSI = IMAS.ψ_interpolant(eqt.profiles_2d)
+
+    # Ampère's law on a contour just inside the last closed flux surface pins the normalization of the poloidal field
+    RA, ZA = eqt.global_quantities.magnetic_axis.r, eqt.global_quantities.magnetic_axis.z
+    sr = RA .+ 0.98 .* (eqt.boundary.outline.r .- RA)
+    sz = ZA .+ 0.98 .* (eqt.boundary.outline.z .- ZA)
+    (sr[1] == sr[end] && sz[1] == sz[end]) || (push!(sr, sr[1]); push!(sz, sz[1]))
+    Br, Bz = IMAS.Br_Bz(PSI, sr, sz)
+    circulation = sum(0.5 .* (Br[1:end-1] .+ Br[2:end]) .* diff(sr) .+ 0.5 .* (Bz[1:end-1] .+ Bz[2:end]) .* diff(sz))
+    # (R, φ, Z) is right handed: a contour that is counter-clockwise in the (R, Z) plane circulates around -φ
+    orientation = sign(sum(sr[1:end-1] .* sz[2:end] .- sr[2:end] .* sz[1:end-1]))
+    @test -orientation * circulation / IMAS.mks.μ_0 ≈ eqt.global_quantities.ip rtol = 0.1
+
+    Rout = IMAS.interp1d(eqt1d.rho_tor_norm, eqt1d.r_outboard).(rho)
+    _, BZ = IMAS.Br_Bz(PSI, Rout, fill(ZA, length(Rout)))
+    inside = findall(r -> 0.3 <= r <= 0.9, rho)
+    for (ind, ion) in enumerate(cp1d.ion)
+        Ω = sign(eqt.global_quantities.ip) .* 5E4 .* (1.0 .- rho .^ 2)
+        ion.rotation_frequency_tor = Ω
+        p = ion.density_thermal .* ion.temperature .* IMAS.mks.e
+        ER = IMAS.gradient(Rout, p) ./ (ion.z_ion .* IMAS.mks.e .* ion.density_thermal) .- Ω .* Rout .* BZ
+        ωE = ER ./ (-Rout .* BZ)
+        ωE_imas = IMAS.ωtor2sonic(cp1d; ind, rho_correction=0.0)
+        # compare the diamagnetic offsets, which carry the 2π and the sign
+        @test (ωE_imas.-Ω)[inside] ≈ (ωE.-Ω)[inside] rtol = 0.05
+        empty!(ion, :rotation_frequency_tor)
+    end
 end

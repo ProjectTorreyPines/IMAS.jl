@@ -723,10 +723,10 @@ end
 push!(document[Symbol("Physics neoclassical")], :sonic2ωtor!)
 
 """
-    toroidal_angular_momentum_density(cp1d::IMAS.core_profiles__profiles_1d, eqt::IMAS.equilibrium__time_slice; psi=poloidal_flux_per_radian(cp1d), rho_correction::Real=0.2)
+    toroidal_angular_momentum_density(cp1d::IMAS.core_profiles__profiles_1d, eqt::IMAS.equilibrium__time_slice; poloidal_flow::Symbol=:none, psi=poloidal_flux_per_radian(cp1d), rho_correction::Real=0.2)
 
 Toroidal angular momentum density of the thermal ions `Σ_s m_s n_s ⟨R²⟩ Ω_φ,s` [kg m⁻¹ s⁻¹],
-with `Ω_φ,s = ω_E + Δ_s` from `rotation_frequency_offset` (no poloidal flow).
+with `Ω_φ,s = ω_E + Δ_s` from `rotation_frequency_offset` and its `poloidal_flow` model.
 
 `psi` can be passed for profiles that do not carry their own `grid.psi` (e.g. a copy at a previous time step).
 Electron and fast-ion contributions are neglected.
@@ -734,6 +734,7 @@ Electron and fast-ion contributions are neglected.
 function toroidal_angular_momentum_density(
     cp1d::IMAS.core_profiles__profiles_1d,
     eqt::IMAS.equilibrium__time_slice;
+    poloidal_flow::Symbol=:none,
     psi::AbstractVector{<:Real}=poloidal_flux_per_radian(cp1d),
     rho_correction::Real=0.2)
     eqt1d = eqt.profiles_1d
@@ -744,7 +745,7 @@ function toroidal_angular_momentum_density(
     L = zero(ωE)
     for ion in cp1d.ion
         hasdata(ion, :density_thermal) || hasdata(ion, :density) || continue
-        Ω = ωE .+ rotation_frequency_offset(cp1d, ion; rho_correction, psi)
+        Ω = ωE .+ rotation_frequency_offset(cp1d, ion; poloidal_flow, eqt, rho_correction, psi)
         L = L .+ (ion.element[1].a * mks.m_p) .* ion.density_thermal .* Ω
     end
     return L .* R2_avg
