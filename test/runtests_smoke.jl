@@ -129,6 +129,37 @@ finite(x) = all(isfinite, x)
         @test IMAS.widthSOL_sieglin(dd) ≈ IMAS.widthSOL_sieglin(R0, a, Bpol_omp, Psol, ne_ped)
     end
 
+    @testset "L to H power threshold" begin
+        # De Lucca et al, arXiv:2605.00624: the paper quotes the density minimum and the minimum power of two reactors (Zeff=1.5, D-T)
+        @test IMAS.L_to_H_density_minimum_DeLucca(15E6, 5.3, 2.0, 1.5, 2.5) ≈ 5.8E19 rtol = 0.05
+        @test IMAS.L_to_H_power_minimum_DeLucca(15E6, 5.3, 2.0, 6.2, 1.5, 2.5) ≈ 43E6 rtol = 0.05
+        @test IMAS.L_to_H_density_minimum_DeLucca(8.7E6, 12.2, 0.57, 1.5, 2.5) ≈ 2.6E20 rtol = 0.05
+        @test IMAS.L_to_H_power_minimum_DeLucca(8.7E6, 12.2, 0.57, 1.85, 1.5, 2.5) ≈ 26E6 rtol = 0.05
+
+        # two branches: continuous at the density minimum, which is where the threshold is lowest
+        args = (5.3, 2.0, 6.2, 3.0, 15E6, 1.5, 2.5)
+        n_min = IMAS.L_to_H_density_minimum_DeLucca(15E6, 5.3, 2.0, 1.5, 2.5)
+        P(n) = IMAS.scaling_L_to_H_power_DeLucca(n, args...)
+        @test P(n_min * (1 - 1E-9)) ≈ P(n_min * (1 + 1E-9)) rtol = 1E-6
+        @test log(P(4 * n_min) / P(2 * n_min)) / log(2) ≈ 21 / 20
+        @test log(P(n_min / 2) / P(n_min / 4)) / log(2) ≈ -9 / 4
+        @test P(n_min) < P(n_min / 2) && P(n_min) < P(2 * n_min)
+        # with the safety factor that Eq. (11) of the paper assumes, the minimum of the curve is the minimum power of the paper
+        q = 2.0^2 * 5.3 / (IMAS.mks.μ_0 * 6.2 * 15E6)
+        @test IMAS.scaling_L_to_H_power_DeLucca(n_min, 5.3, 2.0, 6.2, q, 15E6, 1.5, 2.5) ≈ IMAS.L_to_H_power_minimum_DeLucca(15E6, 5.3, 2.0, 6.2, 1.5, 2.5) rtol = 0.02
+
+        # model selection on the sample data
+        @test IMAS.scaling_L_to_H_power(cp1d, eqt) == IMAS.scaling_L_to_H_power(cp1d, eqt; model=IMAS.default_L_to_H_model)
+        for model in (:Martin2008, :DeLucca2026)
+            Plh = IMAS.scaling_L_to_H_power(cp1d, eqt; model)
+            @test isfinite(Plh) && Plh > 0.0
+            @test IMAS.scaling_L_to_H_power(cp1d, eqt; model, include_∇B_drift=false) * IMAS.∇B_drift_factor(eqt) ≈ Plh
+            @test IMAS.L_H_threshold(dd; model) ≈ IMAS.power_sol(dd) / IMAS.scaling_L_to_H_power(dd; model)
+            @test IMAS.satisfies_h_mode_conditions(dd; model) == (IMAS.L_H_threshold(dd; model) > 1.0)
+        end
+        @test_throws ErrorException IMAS.scaling_L_to_H_power(cp1d, eqt; model=:unknown)
+    end
+
     @testset "thermal_loads.jl" begin
         ddD, fwD = fresh_sample()
         IMAS.flux_surfaces(ddD.equilibrium, fwD.r, fwD.z)

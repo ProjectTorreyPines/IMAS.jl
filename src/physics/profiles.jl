@@ -814,20 +814,168 @@ end
 push!(document[Symbol("Physics profiles")], :A_effective)
 
 """
-    scaling_L_to_H_power(cp1d::IMAS.core_profiles__profiles_1d, eqt::IMAS.equilibrium__time_slice; include_metallic_wall::Bool=true, include_∇B_drift::Bool=true, include_isotope::Bool=true)
+    default_L_to_H_model
 
-L to H transition power threshold for metal walls and isotope effect according to: G. Birkenmeier et al 2022 Nucl. Fusion 62 086005
+Model used by [`scaling_L_to_H_power`](@ref), [`L_H_threshold`](@ref) and [`satisfies_h_mode_conditions`](@ref) when no `model` is given
 
-See also: `Reducing the L-H Transition Power Threshold in DIII-D ITER-Similar-Shape Hydrogen Plasmas, L. Schmitz IAEA FEC 2020`
-
-NOTE: This scaling does not reflect a well documented nonmonotonic density dependence.
-
-L_H_threshold doubles when ion ∇B drift is away from X-point
-
-returns Infinity if the plasma is diverted or in negative triangularity
+  - `:Martin2008`: ITPA scaling of Y. Martin et al 2008 J. Phys.: Conf. Ser. 123 012033, with metallic wall, isotope, and ∇B drift corrections
+  - `:DeLucca2026`: first-principles scaling of B. De Lucca et al, arXiv:2605.00624 (2026)
 """
-function scaling_L_to_H_power(cp1d::IMAS.core_profiles__profiles_1d, eqt::IMAS.equilibrium__time_slice;
-     include_metallic_wall::Bool=true, include_∇B_drift::Bool=true, include_isotope::Bool=true)
+const default_L_to_H_model = :Martin2008
+
+@compat public default_L_to_H_model
+push!(document[Symbol("Physics profiles")], :default_L_to_H_model)
+
+"""
+    ∇B_drift_factor(eqt::IMAS.equilibrium__time_slice)
+
+Multiplier of the L to H power threshold for the direction of the ion ∇B drift:
+1.0 when it points towards the primary X-point (favourable), 2.0 when it points away from it
+"""
+function ∇B_drift_factor(eqt::IMAS.equilibrium__time_slice)
+    if B0_geo(eqt) < 0
+        # COCOS 11: Negative Bt is clockwise --> B×∇B is downward
+        ∇B_drift_direction = -1
+    else
+        # COCOS 11: Positive Bt is counter clockwise --> B×∇B is upward
+        ∇B_drift_direction = +1
+    end
+    if sign(eqt.boundary.x_point[1].z - eqt.global_quantities.magnetic_axis.z) == ∇B_drift_direction
+        return 1.0
+    else
+        return 2.0
+    end
+end
+
+@compat public ∇B_drift_factor
+push!(document[Symbol("Physics profiles")], :∇B_drift_factor)
+
+# constants of B. De Lucca et al, arXiv:2605.00624 (2026)
+const _DeLucca2026 = (
+    K_ν=0.325, # prefactor of the high-density branch, fitted to the ITPA database
+    βν=0.07,   # critical β of the high-density branch with favourable ∇B drift
+    K_n=1.21   # prefactor of the density minimum, fitted
+)
+
+"""
+    L_to_H_density_minimum_DeLucca(ip::Real, B::Real, a::Real, zeff::Real, M::Real; Λ::Real=15.0)
+
+Density [m⁻³] at which the L to H power threshold is minimum, Eq. (10) of B. De Lucca et al, arXiv:2605.00624 (2026)
+
+  - `ip`: plasma current [A]
+  - `B`: magnetic field [T]
+  - `a`: minor radius [m]
+  - `zeff`: effective charge
+  - `M`: main ion mass in units of the hydrogen mass
+  - `Λ`: Coulomb logarithm (the constants of the paper were fitted with Λ=15)
+"""
+function L_to_H_density_minimum_DeLucca(ip::Real, B::Real, a::Real, zeff::Real, M::Real; Λ::Real=15.0)
+    c = _DeLucca2026.K_n * mks.ϵ_0^(2 / 3) * mks.m_e^(2 / 3) / (mks.e^(4 / 3) * mks.μ_0^(1 / 3) * Λ^(1 / 3) * mks.m_p^(2 / 3))
+    return c * abs(ip)^(1 / 3) * abs(B) / (zeff^(1 / 3) * a^(2 / 3) * M^(2 / 3))
+end
+
+@compat public L_to_H_density_minimum_DeLucca
+push!(document[Symbol("Physics profiles")], :L_to_H_density_minimum_DeLucca)
+
+"""
+    L_to_H_power_minimum_DeLucca(ip::Real, B::Real, a::Real, R::Real, zeff::Real, M::Real; Λ::Real=15.0)
+
+Minimum of the L to H power threshold [W] with favourable ∇B drift, Eq. (11) of B. De Lucca et al, arXiv:2605.00624 (2026)
+
+Inputs are as in [`L_to_H_density_minimum_DeLucca`](@ref), with `R` the major radius [m]
+
+NOTE: Eq. (11) is obtained with the estimate `q ~ a² B / (μ₀ R Ip)`, so it differs by a factor of order one
+from the minimum of [`scaling_L_to_H_power_DeLucca`](@ref), which takes the safety factor as an input
+"""
+function L_to_H_power_minimum_DeLucca(ip::Real, B::Real, a::Real, R::Real, zeff::Real, M::Real; Λ::Real=15.0)
+    K_P = _DeLucca2026.K_ν * _DeLucca2026.βν^(11 / 10) * _DeLucca2026.K_n^(21 / 20)
+    c = K_P * sqrt(mks.e) * Λ^(1 / 4) * mks.m_e / (sqrt(mks.ϵ_0) * mks.m_p^(5 / 4) * mks.μ_0)
+    return c * sqrt(a) * R * abs(B)^(7 / 4) * abs(ip)^(1 / 4) * zeff^(1 / 4) / M^(5 / 4)
+end
+
+@compat public L_to_H_power_minimum_DeLucca
+push!(document[Symbol("Physics profiles")], :L_to_H_power_minimum_DeLucca)
+
+"""
+    scaling_L_to_H_power_DeLucca(ne::Real, B::Real, a::Real, R::Real, q::Real, ip::Real, zeff::Real, M::Real; Λ::Real=15.0)
+
+L to H power threshold [W] with favourable ∇B drift, according to B. De Lucca et al, arXiv:2605.00624 (2026)
+
+  - `ne`: density [m⁻³]
+  - `B`: magnetic field [T]
+  - `a`, `R`: minor and major radius [m]
+  - `q`: edge safety factor
+  - `ip`: plasma current [A]
+  - `zeff`: effective charge
+  - `M`: main ion mass in units of the hydrogen mass
+  - `Λ`: Coulomb logarithm (the constants of the paper were fitted with Λ=15)
+
+Above the density minimum of [`L_to_H_density_minimum_DeLucca`](@ref) this is the high-density branch, Eq. (8) of the paper: `P ∝ ne^(21/20)`
+
+Below it, the threshold follows the density dependence of the low-density branch, Eq. (9) of the paper: `P ∝ ne^(-9/4)`
+
+NOTE: The paper does not give the prefactor of the low-density branch. Here it is set by continuity with the high-density branch at the density minimum.
+"""
+function scaling_L_to_H_power_DeLucca(ne::Real, B::Real, a::Real, R::Real, q::Real, ip::Real, zeff::Real, M::Real; Λ::Real=15.0)
+    c =
+        _DeLucca2026.K_ν * _DeLucca2026.βν^(11 / 10) * mks.e^(19 / 10) * Λ^(3 / 5) * mks.m_e^(3 / 10) /
+        (mks.μ_0^(11 / 20) * mks.ϵ_0^(6 / 5) * mks.m_p^(11 / 20))
+    P_high(n) = c * a * R^(11 / 10) * abs(B)^(3 / 5) * n^(21 / 20) * zeff^(3 / 5) * abs(q)^(1 / 10) / M^(11 / 20)
+    ne_min = L_to_H_density_minimum_DeLucca(ip, B, a, zeff, M; Λ)
+    if ne >= ne_min
+        return P_high(ne)
+    else
+        return P_high(ne_min) * (ne / ne_min)^(-9 / 4)
+    end
+end
+
+@compat public scaling_L_to_H_power_DeLucca
+push!(document[Symbol("Physics profiles")], :scaling_L_to_H_power_DeLucca)
+
+"""
+    scaling_L_to_H_power(
+        cp1d::IMAS.core_profiles__profiles_1d,
+        eqt::IMAS.equilibrium__time_slice;
+        model::Symbol=default_L_to_H_model,
+        include_metallic_wall::Bool=true,
+        include_∇B_drift::Bool=true,
+        include_isotope::Bool=true,
+        Λ::Real=15.0)
+
+L to H transition power threshold [W]
+
+`model` can be:
+
+  - `:Martin2008`: ITPA scaling, with corrections for metal walls and isotope effect according to: G. Birkenmeier et al 2022 Nucl. Fusion 62 086005
+
+    See also: `Reducing the L-H Transition Power Threshold in DIII-D ITER-Similar-Shape Hydrogen Plasmas, L. Schmitz IAEA FEC 2020`
+
+    NOTE: This scaling does not reflect a well documented nonmonotonic density dependence. The density is floored at the density of the power threshold minimum.
+
+  - `:DeLucca2026`: first-principles scaling of B. De Lucca et al, arXiv:2605.00624 (2026), see [`scaling_L_to_H_power_DeLucca`](@ref)
+
+    This is evaluated with the line average density, the vacuum field at the geometric axis, q95, the volume average Zeff, and [`A_effective`](@ref).
+    The paper does not specify which definitions of these quantities enter its scaling.
+
+    The dependencies on the isotope mass and on Zeff are part of this scaling: `include_metallic_wall` and `include_isotope` have no effect on it. `Λ` is the Coulomb logarithm.
+
+For both models the threshold doubles when the ion ∇B drift is away from the X-point (`include_∇B_drift`)
+
+returns Infinity if the plasma is not diverted or in negative triangularity
+"""
+function scaling_L_to_H_power(
+    cp1d::IMAS.core_profiles__profiles_1d,
+    eqt::IMAS.equilibrium__time_slice;
+    model::Symbol=default_L_to_H_model,
+    include_metallic_wall::Bool=true,
+    include_∇B_drift::Bool=true,
+    include_isotope::Bool=true,
+    Λ::Real=15.0)
+
+    if model ∉ (:Martin2008, :DeLucca2026)
+        error("scaling_L_to_H_power: model can be either :Martin2008 or :DeLucca2026, not :$model")
+    end
+
     if isempty(eqt.boundary.x_point)
         return Inf
     end
@@ -835,34 +983,23 @@ function scaling_L_to_H_power(cp1d::IMAS.core_profiles__profiles_1d, eqt::IMAS.e
         return Inf
     end
 
+    # L_H_threshold doubles when ion ∇B drift is away from primary X-point
+    drift_factor = include_∇B_drift ? ∇B_drift_factor(eqt) : 1.0
+
     Bgeo = B0_geo(eqt)
-    if include_∇B_drift
-        if Bgeo < 0
-            # COCOS 11: Negative Bt is clockwise --> B×∇B is downward
-            # This checks out with ITER. Negative B in COCOS 11 and lower single null.
-            ∇B_drift_direction = -1
-        else
-            # COCOS 11: Positive Bt is counter clockwise --> B×∇B is upward
-            # This checks out with DIII-D shot 200204, where at 1.2 s
-            # they go from lower to upper single null to go into H-mode
-            ∇B_drift_direction = +1
-        end
-        # L_H_threshold doubles when ion ∇B drift is away from primary X-point
-        if sign(eqt.boundary.x_point[1].z - eqt.global_quantities.magnetic_axis.z) == ∇B_drift_direction
-            ∇B_drift_factor = 1.0
-        else
-            ∇B_drift_factor = 2.0
-        end
-    else
-        ∇B_drift_factor = 1.0
+    Rgeo = eqt.boundary.geometric_axis.r
+    ageo = eqt.boundary.minor_radius
+    ip = eqt.global_quantities.ip
+
+    if model == :DeLucca2026
+        zeff_avg = trapz(cp1d.grid.volume, cp1d.zeff) / cp1d.grid.volume[end]
+        return drift_factor *
+               scaling_L_to_H_power_DeLucca(ne_line(eqt, cp1d), Bgeo, ageo, Rgeo, eqt.global_quantities.q_95, ip, zeff_avg, A_effective(cp1d); Λ)
     end
 
     # The Martin scaling is only valid for plasma densities above the power threshold minimum
-    Rgeo = eqt.boundary.geometric_axis.r
-    ageo = eqt.boundary.minor_radius
-
     nel = ne_line(eqt, cp1d) / 1e20
-    ne_min = 0.7 * abs(eqt.global_quantities.ip / 1e6)^0.34 * abs(Bgeo)^0.62 * ageo^-0.95 * (Rgeo / ageo)^0.4 # in 1e19 m^-3
+    ne_min = 0.7 * abs(ip / 1e6)^0.34 * abs(Bgeo)^0.62 * ageo^-0.95 * (Rgeo / ageo)^0.4 # in 1e19 m^-3
     ne_min *= 0.1 # [10^20 m⁻³]
     nel = max(ne_min, nel)
 
@@ -880,63 +1017,72 @@ function scaling_L_to_H_power(cp1d::IMAS.core_profiles__profiles_1d, eqt::IMAS.e
         isotope_factor = 1.0
     end
 
-    power_threshold = 1e6 * wall_factor * isotope_factor * 0.049 * nel^0.72 * abs(Bgeo)^0.8 * surface_area^0.94 * ∇B_drift_factor
+    power_threshold = 1e6 * wall_factor * isotope_factor * 0.049 * nel^0.72 * abs(Bgeo)^0.8 * surface_area^0.94 * drift_factor
 
     return power_threshold
 end
 
 """
-    scaling_L_to_H_power(dd::IMAS.DD; time0::Float64=dd.global_time)
+    scaling_L_to_H_power(dd::IMAS.DD; time0::Float64=dd.global_time, model::Symbol=default_L_to_H_model)
 
 When `include_metallic_wall` is `nothing` (default) the wall type is auto-detected from
 `dd.build` via [`is_metallic_wall`](@ref); pass `true`/`false` to force it.
 """
-function scaling_L_to_H_power(dd::IMAS.DD; time0::Float64=dd.global_time,
-    include_metallic_wall::Union{Nothing,Bool}=nothing, include_∇B_drift::Bool=true, include_isotope::Bool=true)
+function scaling_L_to_H_power(
+    dd::IMAS.DD;
+    time0::Float64=dd.global_time,
+    model::Symbol=default_L_to_H_model,
+    include_metallic_wall::Union{Nothing,Bool}=nothing,
+    include_∇B_drift::Bool=true,
+    include_isotope::Bool=true,
+    Λ::Real=15.0)
+
     metallic = include_metallic_wall === nothing ? is_metallic_wall(dd) : include_metallic_wall
     return scaling_L_to_H_power(dd.core_profiles.profiles_1d[time0], dd.equilibrium.time_slice[time0];
-        include_metallic_wall=metallic, include_∇B_drift, include_isotope)
+        model, include_metallic_wall=metallic, include_∇B_drift, include_isotope, Λ)
 end
 
 @compat public scaling_L_to_H_power
 push!(document[Symbol("Physics profiles")], :scaling_L_to_H_power)
 
 """
-    L_H_threshold(cs::IMAS.core_sources, cp1d::IMAS.core_profiles__profiles_1d, eqt::IMAS.equilibrium__time_slice; time0::Float64=dd.global_time)
+    L_H_threshold(cs::IMAS.core_sources, cp1d::IMAS.core_profiles__profiles_1d, eqt::IMAS.equilibrium__time_slice; time0::Float64, model::Symbol=default_L_to_H_model, include_metallic_wall::Bool=true)
 
 Returns ratio of Psol to Plh
 """
-function L_H_threshold(cs::IMAS.core_sources, cp1d::IMAS.core_profiles__profiles_1d, eqt::IMAS.equilibrium__time_slice; time0::Float64=dd.global_time, include_metallic_wall::Bool=true)
+function L_H_threshold(
+    cs::IMAS.core_sources,
+    cp1d::IMAS.core_profiles__profiles_1d,
+    eqt::IMAS.equilibrium__time_slice;
+    time0::Float64,
+    model::Symbol=default_L_to_H_model,
+    include_metallic_wall::Bool=true)
+
     Psol = power_sol(cs, cp1d; time0)
-    Plh = scaling_L_to_H_power(cp1d, eqt; include_metallic_wall)
+    Plh = scaling_L_to_H_power(cp1d, eqt; model, include_metallic_wall)
     return Psol / Plh
 end
 
 """
-    L_H_threshold(dd::IMAS.DD)
+    L_H_threshold(dd::IMAS.DD; time0::Float64=dd.global_time, model::Symbol=default_L_to_H_model)
 
 The wall type (metallic vs. carbon) is auto-detected from `dd.build` via [`is_metallic_wall`](@ref).
 """
-function L_H_threshold(dd::IMAS.DD; time0::Float64=dd.global_time)
+function L_H_threshold(dd::IMAS.DD; time0::Float64=dd.global_time, model::Symbol=default_L_to_H_model)
     return L_H_threshold(dd.core_sources, dd.core_profiles.profiles_1d[time0], dd.equilibrium.time_slice[time0];
-        time0, include_metallic_wall=is_metallic_wall(dd))
+        time0, model, include_metallic_wall=is_metallic_wall(dd))
 end
 
 @compat public L_H_threshold
 push!(document[Symbol("Physics profiles")], :L_H_threshold)
 
 """
-    satisfies_h_mode_conditions(dd::IMAS.DD; threshold_multiplier::Float64=1.0)
+    satisfies_h_mode_conditions(dd::IMAS.DD; threshold_multiplier::Float64=1.0, model::Symbol=default_L_to_H_model)
 
 Returns `true` if the plasma is diverted, has positive triangularity, and `Psol > Plh * threshold_multiplier`
 """
-function satisfies_h_mode_conditions(dd::IMAS.DD; threshold_multiplier::Float64=1.0)
-    Psol_gt_Plh = L_H_threshold(dd) > threshold_multiplier
-    if Psol_gt_Plh
-        return true
-    else
-        return false
-    end
+function satisfies_h_mode_conditions(dd::IMAS.DD; threshold_multiplier::Float64=1.0, model::Symbol=default_L_to_H_model)
+    return L_H_threshold(dd; model) > threshold_multiplier
 end
 
 @compat public satisfies_h_mode_conditions
