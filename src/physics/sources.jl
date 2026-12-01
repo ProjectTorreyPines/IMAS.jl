@@ -174,16 +174,17 @@ end
 push!(document[Symbol("Physics sources")], :intrinsic_sources!)
 
 """
-    time_derivative_source!(dd::IMAS.DD, cp1d_old::IMAS.core_profiles__profiles_1d, Δt::Float64; zero_out::Bool)
+    time_derivative_source!(dd::IMAS.DD, cp1d_old::IMAS.core_profiles__profiles_1d, Δt::Float64; name::String="∂/∂t", poloidal_flow::Symbol=:none)
 
 Calculates time dependent sources and sinks, and adds them to `dd.core_sources`
 
 These are the ∂/∂t term in the transport equations
+
+`poloidal_flow` is the poloidal flow model of the ion rotations that enter the angular momentum (see `rotation_frequency_offset`)
 """
-function time_derivative_source!(dd::IMAS.DD, cp1d_old::IMAS.core_profiles__profiles_1d, Δt::Float64; name::String="∂/∂t")
+function time_derivative_source!(dd::IMAS.DD, cp1d_old::IMAS.core_profiles__profiles_1d, Δt::Float64; name::String="∂/∂t", poloidal_flow::Symbol=:none)
     cp1d = dd.core_profiles.profiles_1d[]
-    eqt1d = dd.equilibrium.time_slice[].profiles_1d
-    R_flux_avg = interp1d(eqt1d.rho_tor_norm, eqt1d.gm8).(cp1d.grid.rho_tor_norm)
+    eqt = dd.equilibrium.time_slice[]
 
     if Δt == 0.0
         electrons_particles = zero(cp1d.grid.rho_tor_norm)
@@ -197,9 +198,12 @@ function time_derivative_source!(dd::IMAS.DD, cp1d_old::IMAS.core_profiles__prof
 
         total_ion_energy = -1.5 * (pressure_thermal(cp1d.ion) .- pressure_thermal(cp1d_old.ion)) / Δt
 
-        d_new = cp1d.rotation_frequency_tor_sonic .* total_mass_density(cp1d) .* R_flux_avg / Δt
-        d_old = cp1d_old.rotation_frequency_tor_sonic .* total_mass_density(cp1d_old) .* R_flux_avg / Δt
-        momentum_tor = d_new .- d_old
+        # angular momentum density Σ_s m_s n_s ⟨R²⟩ Ω_φ,s [kg m⁻¹ s⁻¹], same sign convention as the other channels
+        # cp1d_old may not carry grid.psi, so both time levels use the flux of the current profiles
+        psi = poloidal_flux_per_radian(cp1d)
+        L_new = toroidal_angular_momentum_density(cp1d, eqt; poloidal_flow, psi)
+        L_old = toroidal_angular_momentum_density(cp1d_old, eqt; poloidal_flow, psi)
+        momentum_tor = -(L_new .- L_old) / Δt
     end
 
     # fill in time derivative sources for electrons_particles, electrons_energy, total_ion_energy, momentum_tor
@@ -226,16 +230,16 @@ function time_derivative_source!(dd::IMAS.DD, cp1d_old::IMAS.core_profiles__prof
 end
 
 """
-    time_derivative_source!(dd::IMAS.DD; zero_out::Bool=false)
+    time_derivative_source!(dd::IMAS.DD; name::String="∂/∂t", zero_out::Bool=false, poloidal_flow::Symbol=:none)
 """
-function time_derivative_source!(dd::IMAS.DD; name::String="∂/∂t", zero_out::Bool=false)
+function time_derivative_source!(dd::IMAS.DD; name::String="∂/∂t", zero_out::Bool=false, poloidal_flow::Symbol=:none)
     if zero_out
         time_derivative_source!(dd, dd.core_profiles.profiles_1d[], 0.0; name)
     else
         cp_time = dd.core_profiles.time
         i = nearest_causal_time(cp_time, dd.global_time).index
         if i > 1 && !isinf(cp_time[i-1])
-            time_derivative_source!(dd, dd.core_profiles.profiles_1d[i-1], cp_time[i] - cp_time[i-1]; name)
+            time_derivative_source!(dd, dd.core_profiles.profiles_1d[i-1], cp_time[i] - cp_time[i-1]; name, poloidal_flow)
         end
     end
 end
