@@ -111,6 +111,9 @@ end
 #     solution of that mismatch being zero;
 #   - an exponent sits at zero, the kink of the absolute value: it stays there;
 #   - otherwise the cost is smooth at the minimum and its gradient vanishes.
+# An exponent sits at the kink when setting it to zero does not raise the cost (beyond the convergence of the
+# search). Being small is not enough: a small exponent can also sit at a smooth minimum close to zero, where
+# it moves with the inputs.
 function _implicit_EPED_exps(cost, xstar::Vector{Float64}, ::Type{D}, ped_height, ped_width, rho, profile, p_targets, z_targets, rho_targets) where {D<:ForwardDiff.Dual}
     function mismatches(x)
         profile_ped = Hmode_profiles(profile[end], ped_height, length(rho), abs(x[1]), abs(x[2]), ped_width)
@@ -120,7 +123,16 @@ function _implicit_EPED_exps(cost, xstar::Vector{Float64}, ::Type{D}, ped_height
         return mismatch_z, mismatch_p
     end
 
-    free = [j for j in eachindex(xstar) if abs(xstar[j]) > 1E-2]
+    small_exponent = 1E-2 # only exponents up to this size are tested for sitting at zero
+    kink_rtol = 1E-6 # largest rise of the cost, relative to the cost, when an exponent at zero is set to zero
+    cost_star = force_float64(cost(xstar))
+    function at_kink(j)
+        abs(xstar[j]) <= small_exponent || return false
+        x_zero = copy(xstar)
+        x_zero[j] = 0.0
+        return force_float64(cost(x_zero)) - cost_star <= kink_rtol * abs(cost_star)
+    end
+    free = [j for j in eachindex(xstar) if !at_kink(j)]
     dx = zeros(length(xstar), _npartials(D))
     if !isempty(free) && IMPLICIT_DERIVATIVES[]
         embed(xf) = [j in free ? xf[findfirst(==(j), free)] : oftype(xf[1], xstar[j]) for j in eachindex(xstar)]
