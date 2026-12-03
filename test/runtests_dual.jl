@@ -126,6 +126,55 @@ end
     end
 end
 
+@testset "pedestal blending with duals: small core exponents" begin
+    rho = collect(range(0.0, 1.0, 101))
+    width, tr_bound0, tr_bound1 = 0.08, 0.8, 0.9
+
+    # the cost minimised by `blend_core_edge_Hmode` and its minimum, to check what kind of minimum each case has
+    function eped_cost(x, profile, ped)
+        rt = [tr_bound0, tr_bound1]
+        zt = IMAS.interp1d(rho, -IMAS.calc_z(rho, profile, :backward)).(rt)
+        pt = IMAS.interp1d(rho, profile).(rt)
+        profile_ped = IMAS.Hmode_profiles(profile[end], ped, length(rho), abs(x[1]), abs(x[2]), width)
+        z_ped = IMAS.interp1d(rho, -IMAS.calc_z(rho, profile_ped, :backward)).(rt)
+        return IMAS.diffnorm(zt, z_ped) / sum(abs, zt) + IMAS.diffnorm(pt, IMAS.interp1d(rho, profile_ped).(rt)) / sum(abs, pt)
+    end
+    function eped_argmin(profile, ped)
+        res = IMAS.Optim.optimize(x -> eped_cost(x, profile, ped), [1.0, 1.0], IMAS.Optim.NelderMead(), IMAS.Optim.Options(; g_tol=1e-14, iterations=5000))
+        return res.minimizer, res.minimum
+    end
+
+    tb, ts = IMAS.pedestal_search_tolerance.brent[], IMAS.pedestal_search_tolerance.simplex[]
+    IMAS.pedestal_search_tolerance.brent[] = 1e-12
+    IMAS.pedestal_search_tolerance.simplex[] = 1e-14
+    try
+        # :smooth, the inner exponent is about 0.004 at a smooth minimum: setting it to zero raises the cost by
+        #     about 60 times its minimum, and the exponent moves with the inputs
+        # :zero, the inner exponent sits at zero: setting it to zero leaves the cost unchanged, and it stays there
+        for (kind, expout, a) in ((:smooth, 0.2, 0.02), (:zero, 0.5, -0.1))
+            profile0 = IMAS.Hmode_profiles(0.5, 3.0, length(rho), 0.003, expout, width) .* (1.0 .+ a .* (1.0 .- rho .^ 2))
+            xstar, cmin = eped_argmin(profile0, 3.0)
+            rise = eped_cost([0.0, xstar[2]], profile0, 3.0) - cmin
+            @test abs(xstar[1]) < 1e-2
+            if kind == :smooth
+                @test rise > 10 * cmin
+            else
+                @test rise <= 1e-6 * cmin
+            end
+
+            blend(ped, s) = IMAS.blend_core_edge_Hmode(s .* profile0, rho .* one(ped), ped, width * one(ped), tr_bound0, tr_bound1)
+            ad = blend(3.0 + (IMAS.seed(D2, 1) - 1), IMAS.seed(D2, 2))
+            @test value.(ad) ≈ blend(3.0, 1.0) rtol = 1e-10
+            @test all(isfinite, partials.(ad, 1)) && all(isfinite, partials.(ad, 2))
+            @test partials.(ad, 1) ≈ central(h -> blend(3.0 + h, 1.0), 1e-4) rtol = 2e-3
+            @test partials.(ad, 2) ≈ central(h -> blend(3.0, 1.0 + h), 1e-4) rtol = 2e-3
+        end
+    finally
+        IMAS.pedestal_search_tolerance.brent[] = tb
+        IMAS.pedestal_search_tolerance.simplex[] = ts
+    end
+end
+
 @testset "flux surfaces with duals" begin
     filename = joinpath(dirname(dirname(pathof(IMAS.IMASdd))), "sample", "D3D_eq_ods.json")
     dd0 = IMAS.json2imas(filename; show_warnings=false)
