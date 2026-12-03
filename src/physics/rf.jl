@@ -96,7 +96,7 @@ function ech_resonance_layer(eqt::IMAS.equilibrium__time_slice{T}, frequency::T;
     end
 
     RA = eqt.global_quantities.magnetic_axis.r
-    ZA = eqt.global_quantities.magnetic_axis.r
+    ZA = eqt.global_quantities.magnetic_axis.z
 
     if !(T <: AbstractFloat)
         # The resonance layer is contoured on value parts and returned without derivative parts:

@@ -374,16 +374,18 @@ function toroidal_intersection(r1::Real, z1::Real, r2::Real, z2::Real, px::Real,
 end
 
 """
-    toroidal_intersections(wallr::Vector{T}, wallz::vector{T}, px::Real, py::Real, pz::Real, vx::Real, vy::Real, vz::Real) where {T<:Real}
+    toroidal_intersection(wallr::Vector{T}, wallz::Vector{T}, px::Real, py::Real, pz::Real, vx::Real, vy::Real, vz::Real; closed::Bool=true) where {T<:Real}
 
 Returns the first time of intersection between a moving particle and a wall in toroidal geometry
 
-  - `wallr`: Vector with r coordinates of the wall (must be closed)
-  - `wallz`: Vector with z coordinates of the wall (must be closed)
+  - `wallr`: Vector with r coordinates of the wall (must be closed, unless `closed=false`)
+  - `wallz`: Vector with z coordinates of the wall (must be closed, unless `closed=false`)
   - `px`, `py`, `pz`: Current position of the particle in Cartesian coordinates.
   - `vx`, `vy`, `vz`: Velocity components of the particle
+  - `closed`: if `true` the last point of the wall is joined to the first one;
+    use `closed=false` for an open path (e.g. a contour line), whose two ends are not connected
 """
-function toroidal_intersection(wallr::Vector{T}, wallz::Vector{T}, px::Real, py::Real, pz::Real, vx::Real, vy::Real, vz::Real) where {T<:Real}
+function toroidal_intersection(wallr::Vector{T}, wallz::Vector{T}, px::Real, py::Real, pz::Real, vx::Real, vy::Real, vz::Real; closed::Bool=true) where {T<:Real}
     Nw = length(wallr)
 
     v2 = vx^2 + vy^2
@@ -402,6 +404,9 @@ function toroidal_intersection(wallr::Vector{T}, wallz::Vector{T}, px::Real, py:
 
     t_min = NaN
     @inbounds for k in eachindex(wallr)
+        # an open path has no segment from its last point back to its first
+        !closed && k == Nw && break
+
         rw1 = wallr[k]
         zw1 = wallz[k]
         rw2 = k == Nw ? wallr[1] : wallr[k+1]
@@ -436,18 +441,20 @@ function toroidal_intersection(wallr::Vector{T}, wallz::Vector{T}, px::Real, py:
 end
 
 """
-    toroidal_intersections(wallr::Vector{T}, wallz::vector{T}, px::Real, py::Real, pz::Real, vx::Real, vy::Real, vz::Real) where {T<:Real}
+    toroidal_intersection(wallr::Vector{T}, wallz::Vector{T}, px::Real, py::Real, pz::Real, pol_angle::Real, tor_angle::Real; closed::Bool=true) where {T<:Real}
 
 Returns first time of intersection between a moving particle and a wall in toroidal geometry
 
-  - `wallr`: Vector with r coordinates of the wall (must be closed)
-  - `wallz`: Vector with z coordinates of the wall (must be closed)
+  - `wallr`: Vector with r coordinates of the wall (must be closed, unless `closed=false`)
+  - `wallz`: Vector with z coordinates of the wall (must be closed, unless `closed=false`)
   - `px`, `py`, `pz`: Current position of the particle in Cartesian coordinates.
   - `pol_angle`, `tor_angle`: poloidal and toroidal angles of injection
+  - `closed`: if `true` the last point of the wall is joined to the first one;
+    use `closed=false` for an open path (e.g. a contour line), whose two ends are not connected
 """
-function toroidal_intersection(wallr::Vector{T}, wallz::Vector{T}, px::Real, py::Real, pz::Real, pol_angle::Real, tor_angle::Real) where {T<:Real}
+function toroidal_intersection(wallr::Vector{T}, wallz::Vector{T}, px::Real, py::Real, pz::Real, pol_angle::Real, tor_angle::Real; closed::Bool=true) where {T<:Real}
     vx, vy, vz = pol_tor_angles_2_vector(pol_angle, tor_angle)
-    return toroidal_intersection(wallr, wallz, px, py, pz, vx, vy, vz)
+    return toroidal_intersection(wallr, wallz, px, py, pz, vx, vy, vz; closed)
 end
 
 @compat public toroidal_intersection
