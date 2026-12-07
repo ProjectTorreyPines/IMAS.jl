@@ -23,6 +23,28 @@ end
     diff(ids_orig, ids; tol = 1E-1)
 end
 
+@testset "gm2 on the magnetic axis" begin
+    # ψ with elliptical surfaces of elongation κ around (Ra, 0): gm2 = (1 + κ²) / (2κ) * (Ba / B0) / Ra²
+    Ra, κ, B0 = 1.7, 1.6, 2.0
+    r = range(1.0, 2.4, 57)
+    z = range(-1.2, 1.2, 97)
+    psi = [(x - Ra)^2 + (y / κ)^2 for x in r, y in z]
+    itp = IMAS.ψ_interpolant(r, z, psi).PSI_interpolant
+    @test IMAS._gm2_on_axis(itp, Ra, 0.0, B0 * Ra, B0, step(r)) ≈ (1 + κ^2) / (2κ) / Ra^2 rtol = 1e-6
+    @test IMAS._gm2_on_axis(itp, Ra, 0.0, -1.1 * B0 * Ra, B0, step(r)) ≈ 1.1 * (1 + κ^2) / (2κ) / Ra^2 rtol = 1e-6
+    @test IMAS._gm2_on_axis(itp, Ra, 0.0, B0 * Ra, B0, step(r)) ≈ IMAS._gm2_on_axis(IMAS.ψ_interpolant(r, z, -psi).PSI_interpolant, Ra, 0.0, B0 * Ra, B0, step(r))
+    saddle = [(x - Ra)^2 - y^2 for x in r, y in z]
+    @test IMAS._gm2_on_axis(IMAS.ψ_interpolant(r, z, saddle).PSI_interpolant, Ra, 0.0, B0 * Ra, B0, step(r)) === nothing
+
+    # on an equilibrium the axis value continues the profile (it used to be an extrapolation that could turn negative)
+    dd, eqt, fw, PSI = sample_eqt_with_wall()
+    gm2 = eqt.profiles_1d.gm2
+    x = eqt.profiles_1d.rho_tor_norm .^ 2
+    line = gm2[4] - (gm2[8] - gm2[4]) / (x[8] - x[4]) * x[4]
+    @test gm2[1] > 0
+    @test gm2[1] ≈ line rtol = 0.05
+end
+
 @testset "fluxsurface_extrema" begin
     # explicit polyline; min_z ties at idx 1 and 5 -> first index wins (matches findmin)
     pr = [1.0, 2.0, 1.5, 0.5, 1.0]

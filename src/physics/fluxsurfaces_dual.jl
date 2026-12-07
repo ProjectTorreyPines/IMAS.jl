@@ -37,6 +37,20 @@ function _hessian_values!(H::Matrix{Float64}, itp, R::Float64, Z::Float64)
     return H
 end
 
+# ψ Hessian at a point that itself carries derivatives: first-order expansion around its value,
+# with the third derivatives of ψ from centered differences of the Hessian over a step h
+function _hessian_at(itp, R::D, Z::D, h) where {D<:Dual}
+    Rv = ForwardDiff.value(R)
+    Zv = ForwardDiff.value(Z)
+    dR = R - Rv
+    dZ = Z - Zv
+    H0 = FI.hessian(itp, (Rv, Zv))
+    HRp, HRm = FI.hessian(itp, (Rv + h, Zv)), FI.hessian(itp, (Rv - h, Zv))
+    HZp, HZm = FI.hessian(itp, (Rv, Zv + h)), FI.hessian(itp, (Rv, Zv - h))
+    at(i, j) = H0[i, j] + force_float64(HRp[i, j] - HRm[i, j]) / (2h) * dR + force_float64(HZp[i, j] - HZm[i, j]) / (2h) * dZ
+    return (at(1, 1), at(1, 2), at(2, 2))
+end
+
 # Point (R, Z) of the traced contour ψ = level.
 # The contouring places its points on the edges of the grid, by linear interpolation of ψ between the two
 # nodes of the edge. The same formula with dual ψ and level gives the point with its derivative. Returns
@@ -384,7 +398,7 @@ function flux_surfaces(eqt::equilibrium__time_slice{D}, wall_r::AbstractVector{T
         surfaces[k] = FluxSurface(eqt1d.psi[k], pr, pz, ext..., Br, Bz, Bp, Btot, ll, fluxexpansion, int_fluxexpansion_dl)
     end
 
-    _flux_surfaces_from_traced!(eqt, eqt2d, surfaces, psi_sign, R0, B0)
+    _flux_surfaces_from_traced!(eqt, eqt2d, surfaces, psi_sign, R0, B0, r, itp)
 
     # ---- X-points, strike points, separatrices: values from the Float64 calculation ----
     fill!(eqt.boundary.x_point, eqt_v.boundary.x_point)
