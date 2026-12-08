@@ -201,7 +201,7 @@ end
         n = length(e1.psi)
         idx = [5, n ÷ 3, n ÷ 2, 3n ÷ 4, n - 3]
         g = eqt.global_quantities
-        return vcat(e1.q[idx], e1.volume[idx], e1.gm1[idx], e1.gm9[idx], e1.elongation[idx], e1.r_outboard[idx], e1.rho_tor[idx], e1.psi[idx],
+        return vcat(e1.q[idx], e1.volume[idx], e1.gm1[idx], e1.gm9[idx], e1.gm2[[1; idx]], e1.elongation[idx], e1.r_outboard[idx], e1.rho_tor[idx], e1.psi[idx],
             [g.magnetic_axis.r, g.magnetic_axis.z, g.ip, g.beta_normal, eqt.boundary.psi])
     end
     function run(s)

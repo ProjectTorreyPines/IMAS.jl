@@ -1467,7 +1467,7 @@ function flux_surfaces(eqt::equilibrium__time_slice{T1}, wall_r::AbstractVector{
     surfaces = trace_surfaces(eqt1d.psi, eqt1d.f, r, z, eqt2d.psi, PSI_interpolant, RA, ZA, wall_r, wall_z; refine_extrema=true, xpoints=[(xp.r, xp.z) for xp in eqt.boundary.x_point])
 
     # calculate flux surface averaged and geometric quantities
-    _flux_surfaces_from_traced!(eqt, eqt2d, surfaces, psi_sign, R0, B0)
+    _flux_surfaces_from_traced!(eqt, eqt2d, surfaces, psi_sign, R0, B0, r, PSI_interpolant)
 
     # find quantities on separatrix
     find_x_point!(eqt, wall_r, wall_z)
@@ -1488,8 +1488,34 @@ function flux_surfaces(eqt::equilibrium__time_slice{T1}, wall_r::AbstractVector{
     return eqt
 end
 
+"""
+    _gm2_on_axis(PSI_interpolant, RA, ZA, f_axis, B0, h)
+
+Value of gm2 = <|∇ρ_tor|²/R²> on the magnetic axis, where its definition is zero / zero.
+
+Around the axis ψ - ψ_axis = (x' H x) / 2 with H the Hessian of ψ, so the flux surfaces are ellipses and
+
+    <|∇ψ|²> = (ψ - ψ_axis) tr(H)        π B0 ρ_tor² = (f_axis / RA) 2π (ψ - ψ_axis) / sqrt(det H)
+
+which gives  gm2 = |tr(H)| / (2 sqrt(det H)) * |f_axis / (RA B0)| / RA²  (1/RA² for circular surfaces and
+B0 the field on the axis). Returns `nothing` if ψ has no extremum at (RA, ZA).
+
+`h` is the step used for the change of H with the position of the axis when that carries derivatives.
+"""
+function _gm2_on_axis(PSI_interpolant, RA, ZA, f_axis, B0, h)
+    H11, H12, H22 = _hessian_at(PSI_interpolant, RA, ZA, h)
+    det = H11 * H22 - H12^2
+    det > 0 || return nothing
+    return abs(H11 + H22) / (2 * sqrt(det)) * abs(f_axis / (RA * B0)) / RA^2
+end
+
+function _hessian_at(itp, R::Real, Z::Real, h)
+    H = FI.hessian(itp, (R, Z))
+    return (H[1, 1], H[1, 2], H[2, 2])
+end
+
 # Flux surface averaged and geometric quantities of an equilibrium time slice from its traced flux surfaces
-function _flux_surfaces_from_traced!(eqt::equilibrium__time_slice{T1}, eqt2d, surfaces::Vector{<:FluxSurface}, psi_sign, R0, B0) where {T1<:Real}
+function _flux_surfaces_from_traced!(eqt::equilibrium__time_slice{T1}, eqt2d, surfaces::Vector{<:FluxSurface}, psi_sign, R0, B0, r, PSI_interpolant) where {T1<:Real}
     eqt1d = eqt.profiles_1d
     N = length(eqt1d.psi)
 
@@ -1636,7 +1662,12 @@ function _flux_surfaces_from_traced!(eqt::equilibrium__time_slice{T1}, eqt2d, su
     # Purely geometric: no finite differences, independent of j_tor
     tmp .= 2π .* B0 .* eqt1d.rho_tor ./ eqt1d.q # dψ/dρ_tor
     eqt1d.gm2 = (2π)^2 .* eqt1d.gm2 ./ tmp .^ 2
-    eqt.profiles_1d.gm2[1] = @views cubic_interp1d(eqt1d.rho_tor_norm[2:5], eqt1d.gm2[2:5], 0.0) # extrapolate to axis due to zero / zero division
+    # on the axis this is zero / zero: use the limit, which follows from the curvature of ψ there
+    gm2_axis = _gm2_on_axis(PSI_interpolant, eqt.global_quantities.magnetic_axis.r, eqt.global_quantities.magnetic_axis.z, eqt1d.f[1], B0, step(r))
+    if gm2_axis === nothing # ψ has no extremum there: extrapolate
+        gm2_axis = @views cubic_interp1d(eqt1d.rho_tor_norm[2:5], eqt1d.gm2[2:5], 0.0)
+    end
+    eqt.profiles_1d.gm2[1] = gm2_axis
 
     # Geometric major and minor radii
     Rgeo = (eqt1d.r_outboard[end] + eqt1d.r_inboard[end]) / 2.0
