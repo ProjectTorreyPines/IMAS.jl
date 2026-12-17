@@ -36,3 +36,17 @@ using Test
     # the sum over ions equals the sum of the per-ion pressures
     @test IMAS.pressure_thermal(cp1d.ion) ≈ sum(IMAS.pressure_thermal(ion) for ion in cp1d.ion[1:3])
 end
+
+@testset "Hmode_profiles width is the full pedestal width" begin
+    # the `width` argument is the full width of the pedestal (same definition as the EPED width):
+    # the profile takes the pedestal value at 1 - width, and the tanh is centered at 1 - width / 2
+    n = 2001
+    x = collect(range(0.0, 1.0, n))
+    edge, ped, core = 0.1, 1.0, 5.0
+    for width in (0.03, 0.05, 0.08)
+        profile = IMAS.Hmode_profiles(edge, ped, core, n, 1.5, 1.5, width)
+        @test profile[end] ≈ edge
+        @test IMAS.interp1d(x, profile)(1.0 - width) ≈ ped rtol = 1E-3
+        @test IMAS.pedestal_finder(profile, x).width ≈ width rtol = 1E-2
+    end
+end

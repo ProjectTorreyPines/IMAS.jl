@@ -697,7 +697,7 @@ function Hmode_profiles(edge::Real, ped::Real, core::Real, ngrid::Int, expin::Re
 
     xpsi = range(0.0, 1.0, ngrid)
 
-    widthp = 0.5 * width  # width as defined in eped
+    widthp = 0.5 * width  # tanh scale: half of the full width (`width` is the full width, as in EPED)
     xphalf = 1.0 - widthp - offset
     pconst = 1.0 - tanh((1.0 - xphalf) / widthp)
     a_t = 2.0 * (ped - edge) / (1.0 + tanh(1.0) - pconst)
@@ -732,7 +732,7 @@ function Hmode_profiles(edge::T, ped::T, ngrid::Int, expin::T, expout::T, width:
 
     xpsi = range(T(0.0), T(1.0), ngrid)
 
-    widthp = 0.5 * width  # width as defined in eped
+    widthp = 0.5 * width  # tanh scale: half of the full width (`width` is the full width, as in EPED)
     xphalf = 1.0 - widthp
     pconst = 1.0 - tanh((1.0 - xphalf) / widthp)
     a_t = 2.0 * (ped - edge) / (1.0 + tanh(1.0) - pconst)
