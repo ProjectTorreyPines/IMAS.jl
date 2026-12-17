@@ -22,9 +22,12 @@ end
         ped_width::Real,
         tr_bound0::Real,
         tr_bound1::Real;
-        method::Symbol=:shift)
+        method::Symbol=:shift,
+        rho_height::Real=0.9)
 
 Blends the core profiles to the pedestal for H-mode profiles, making sure the Z's at tr_bound0 and tr_bound1 match the Z's from the original profile
+
+The pedestal profile takes the value `ped_height` at `rho_height`
 """
 function blend_core_edge_Hmode(
     profile::AbstractVector{<:Real},
@@ -33,7 +36,8 @@ function blend_core_edge_Hmode(
     ped_width::Real,
     tr_bound0::Real,
     tr_bound1::Real;
-    method::Symbol=:shift)
+    method::Symbol=:shift,
+    rho_height::Real=0.9)
 
     function cost_find_EPED_exps(
         x::AbstractVector{<:Real},
@@ -99,7 +103,7 @@ function blend_core_edge_Hmode(
         expout = abs(res.minimizer[2])
     end
 
-    return blend_core_edge_EPED(profile, rho, ped_height, ped_width, tr_bound0, tr_bound1, expin, expout; method)
+    return blend_core_edge_EPED(profile, rho, ped_height, ped_width, tr_bound0, tr_bound1, expin, expout; method, rho_height)
 end
 
 # Derivatives of the exponents found by the search in `blend_core_edge_Hmode`.
@@ -167,9 +171,12 @@ push!(document[Symbol("Physics pedestal")], :blend_core_edge_Hmode)
         ped_bound::Real;
         expin::Real,
         expout::Real;
-        method::Symbol=:shift)
+        method::Symbol=:shift,
+        rho_height::Real=0.9)
 
 Blends the core and pedestal for given profile to match ped_height, ped_width using nml_bound and ped_bound as blending boundaries
+
+The pedestal profile takes the value `ped_height` at `rho_height`
 """
 function blend_core_edge_EPED(
     profile::AbstractVector{<:Real},
@@ -180,12 +187,14 @@ function blend_core_edge_EPED(
     ped_bound::Real,
     expin::Real,
     expout::Real;
-    method::Symbol=:shift
+    method::Symbol=:shift,
+    rho_height::Real=0.9
 )
     # H-mode profile used for pedestal
     # NOTE: Note that we do not provide a core value as this causes the pedestal solution to depend on the core solution
     #       which breaks finding self-consistent core-pedestal solution through an optimizer
-    profile_ped = ped_height_at_09(rho, Hmode_profiles(profile[end], ped_height, length(rho), expin, expout, ped_width), ped_height)
+    profile_ped = Hmode_profiles(profile[end], ped_height, length(rho), expin, expout, ped_width)
+    profile_ped = profile_ped ./ interp1d(rho, profile_ped).(rho_height) .* ped_height
     return blend_core_edge(profile, profile_ped, rho, nml_bound, ped_bound; method)
 end
 
