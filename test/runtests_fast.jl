@@ -53,7 +53,7 @@ end
         resize!(cp1d.ion, 2)
         for (k, (label, z, a, fraction)) in enumerate((("D", 1.0, 2.0, 0.88), ("C", 6.0, 12.0, 0.02)))
             ion = cp1d.ion[k]
-            ion.label = label
+            ion.name = label
             resize!(ion.element, 1)
             ion.element[1].z_n = z
             ion.element[1].a = a
@@ -65,7 +65,7 @@ end
         dd.core_sources.time = [0.0]
         source1d.grid.rho_tor_norm = rho
         sion = resize!(source1d.ion, 1)[1]
-        sion.label = "D"
+        sion.name = "D"
         resize!(sion.element, 1)
         sion.element[1].z_n = 1.0
         sion.element[1].a = 2.0

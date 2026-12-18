@@ -101,7 +101,7 @@ function reflected_eqt_z(eqt, fw)
     e2d = findfirst(:rectangular, e2.profiles_2d)
     e2d.grid.dim2 = reverse(-e2d.grid.dim2)
     e2d.psi = e2d.psi[:, end:-1:1]
-    for name in (:b_field_r, :b_field_z, :b_field_tor, :phi, :j_tor, :j_parallel)
+    for name in (:b_field_r, :b_field_z, :b_field_phi, :phi, :j_phi, :j_parallel)
         if !isempty(e2d, name)
             v = getproperty(e2d, name)[:, end:-1:1]
             setproperty!(e2d, name, name == :b_field_r ? -v : v)
@@ -145,7 +145,7 @@ function negated_psi_eqt(eqt)
             ids.psi = -ids.psi
         end
     end
-    for name in (:psi_axis, :psi_boundary)
+    for name in (:psi_magnetic_axis, :psi_boundary)
         if IMAS.hasdata(e2.global_quantities, name)
             setproperty!(e2.global_quantities, name, -getproperty(e2.global_quantities, name))
         end

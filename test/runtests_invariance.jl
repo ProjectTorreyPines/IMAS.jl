@@ -123,7 +123,7 @@ end
     for name in (:psi, :phi, :rho_tor, :rho_tor_norm, :volume, :area, :surface, :q, :elongation,
         :triangularity_upper, :triangularity_lower,
         :squareness_upper_outer, :squareness_upper_inner, :squareness_lower_outer, :squareness_lower_inner,
-        :r_inboard, :r_outboard, :gm1, :gm2, :gm5, :gm8, :gm9, :b_field_max, :b_field_min, :trapped_fraction, :j_tor)
+        :r_inboard, :r_outboard, :gm1, :gm2, :gm5, :gm8, :gm9, :b_field_max, :b_field_min, :trapped_fraction, :j_phi)
         @test isapprox(getproperty(p2, name), getproperty(p0, name); rtol=1e-6, atol=1e-9)
     end
     @test e2.boundary.outline.r ≈ eqt.boundary.outline.r
@@ -149,7 +149,7 @@ end
     p2 = e2.profiles_1d
     # unchanged
     for name in (:psi, :phi, :rho_tor, :rho_tor_norm, :volume, :area, :surface, :q, :elongation,
-        :r_inboard, :r_outboard, :gm1, :gm2, :gm5, :gm8, :gm9, :b_field_max, :b_field_min, :trapped_fraction, :j_tor)
+        :r_inboard, :r_outboard, :gm1, :gm2, :gm5, :gm8, :gm9, :b_field_max, :b_field_min, :trapped_fraction, :j_phi)
         @test isapprox(getproperty(p2, name), getproperty(p0, name); rtol=1e-5, atol=1e-8)
     end
     # upper <-> lower

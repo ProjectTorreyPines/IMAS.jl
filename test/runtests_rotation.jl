@@ -72,7 +72,7 @@ end
     end
     # :analytic: the main ion gets the k_i f ω_T term, impurities are locked to its parallel flow
     im = IMAS.main_ion_index(cp1d)
-    @test cp1d.ion[im].label == "D"
+    @test cp1d.ion[im].name == "D"
     Δi = IMAS.rotation_frequency_offset(cp1d, cp1d.ion[im]; poloidal_flow=:analytic, eqt)
     Δz = IMAS.rotation_frequency_offset(cp1d, cp1d.ion[2]; poloidal_flow=:analytic, eqt)
     @test maximum(abs.(Δz .- Δi)) < 0.1 * maximum(abs.(Δi))
@@ -99,14 +99,14 @@ end
     IMAS.time_derivative_source!(dd, cp1d_old, Δt)
     source = dd.core_sources.source[findfirst(s -> s.identifier.name == "∂/∂t", dd.core_sources.source)]
     expected = -(L .- IMAS.toroidal_angular_momentum_density(cp1d_old, eqt; psi=IMAS.poloidal_flux_per_radian(cp1d))) ./ Δt
-    @test source.profiles_1d[].momentum_tor ≈ expected
+    @test source.profiles_1d[].momentum_phi ≈ expected
 
     # the angular momentum follows the poloidal flow model of the ion rotations
     La = IMAS.toroidal_angular_momentum_density(cp1d, eqt; poloidal_flow=:analytic)
     @test !(La ≈ L)
     IMAS.time_derivative_source!(dd, cp1d_old, Δt; poloidal_flow=:analytic)
     expected = -(La .- IMAS.toroidal_angular_momentum_density(cp1d_old, eqt; poloidal_flow=:analytic, psi=IMAS.poloidal_flux_per_radian(cp1d))) ./ Δt
-    @test source.profiles_1d[].momentum_tor ≈ expected
+    @test source.profiles_1d[].momentum_phi ≈ expected
 end
 
 @testset "rotation: radial force balance against the 2D field" begin
