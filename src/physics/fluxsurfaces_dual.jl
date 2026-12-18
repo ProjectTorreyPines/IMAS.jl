@@ -293,7 +293,7 @@ function flux_surfaces(eqt::equilibrium__time_slice{D}, wall_r::AbstractVector{T
     R0 = eqt.global_quantities.vacuum_toroidal_field.r0
     B0 = eqt.global_quantities.vacuum_toroidal_field.b0
 
-    for field in (:psi_boundary, :psi_axis, :q_95, :q_axis, :q_min)
+    for field in (:psi_boundary, :psi_magnetic_axis, :q_95, :q_axis, :q_min)
         empty!(eqt.global_quantities, field)
     end
 
