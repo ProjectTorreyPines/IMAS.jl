@@ -1513,7 +1513,7 @@ end
     end
 end
 
-@recipe function plot_ct1d(ct1d__momentum_tor::IMAS.core_transport__model___profiles_1d___momentum_tor, ::Val{:flux}, plot_extrema::PlotExtrema=PlotExtrema(ct1d__momentum_tor))
+@recipe function plot_ct1d(ct1d__momentum_tor::IMAS.core_transport__model___profiles_1d___momentum_phi, ::Val{:flux}, plot_extrema::PlotExtrema=PlotExtrema(ct1d__momentum_tor))
     @series begin
         markershape --> :none
         title := "Momentum flux"
