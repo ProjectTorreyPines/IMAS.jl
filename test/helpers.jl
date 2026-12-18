@@ -140,7 +140,7 @@ function negated_psi_eqt(eqt)
         end
     end
     e2.profiles_1d.psi = -e2.profiles_1d.psi
-    for ids in (e2.boundary, e2.boundary_separatrix, e2.boundary_secondary_separatrix)
+    for ids in (e2.boundary, e2.boundary_separatrix, e2.contour_tree.node...)
         if IMAS.hasdata(ids, :psi)
             ids.psi = -ids.psi
         end
