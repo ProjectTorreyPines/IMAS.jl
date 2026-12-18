@@ -283,7 +283,7 @@ function update_ExtractFunctionsLibrary!()
     ExtractLibFunction(:equilibrium, Symbol("<Bpol>"), "T", dd -> Bpol(EFL[:a](dd), EFL[:κ](dd), EFL[:ip](dd) * 1e6))
     ExtractLibFunction(:equilibrium, :βpol_MHD, "-", dd -> dd.equilibrium.time_slice[].global_quantities.beta_pol)
     ExtractLibFunction(:equilibrium, :βtor_MHD, "-", dd -> dd.equilibrium.time_slice[].global_quantities.beta_tor)
-    ExtractLibFunction(:equilibrium, :βn_MHD, "-", dd -> dd.equilibrium.time_slice[].global_quantities.beta_normal)
+    ExtractLibFunction(:equilibrium, :βn_MHD, "-", dd -> dd.equilibrium.time_slice[].global_quantities.beta_tor_norm)
 
     ExtractLibFunction(:temperatures, :Te0, "keV", dd -> @ddtime(dd.summary.local.magnetic_axis.t_e.value) / 1E3)
     ExtractLibFunction(:temperatures, :Ti0, "keV", dd -> @ddtime(dd.summary.local.magnetic_axis.t_i_average.value) / 1E3)
@@ -300,7 +300,7 @@ function update_ExtractFunctionsLibrary!()
     ExtractLibFunction(:densities, Symbol("fGW"), "-", dd -> greenwald_fraction(dd))
     ExtractLibFunction(:densities, :zeff_ped, "-", dd -> @ddtime(dd.summary.local.pedestal.zeff.value))
     ExtractLibFunction(:densities, Symbol("<zeff>"), "-", dd -> @ddtime(dd.summary.volume_average.zeff.value))
-    ExtractLibFunction(:densities, :impurities, "-", dd -> join([ion.label for ion in dd.core_profiles.profiles_1d[].ion], " "))
+    ExtractLibFunction(:densities, :impurities, "-", dd -> join([ion.name for ion in dd.core_profiles.profiles_1d[].ion], " "))
     
     ExtractLibFunction(:pressures, :P0, "MPa", dd -> dd.core_profiles.profiles_1d[].pressure[1] / 1E6)
     ExtractLibFunction(:pressures, Symbol("<P>"), "MPa", dd -> begin

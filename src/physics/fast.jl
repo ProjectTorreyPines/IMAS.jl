@@ -371,17 +371,17 @@ function fast_particles_profiles!(cs::IMAS.core_sources, cp1d::IMAS.core_profile
                 cindex = findfirst(
                     cion ->
                         (round(Int, cion.element[1].z_n) == round(Int, particle_charge) && round(Int, cion.element[1].a) == round(Int, particle_mass)) ||
-                            (round(Int, particle_charge) == 1 && round(Int, particle_mass) == 2 && cion.label == "DT") ||
-                            (round(Int, particle_charge) == 1 && round(Int, particle_mass) == 3 && cion.label == "DT"), cp1d.ion)
+                            (round(Int, particle_charge) == 1 && round(Int, particle_mass) == 2 && cion.name == "DT") ||
+                            (round(Int, particle_charge) == 1 && round(Int, particle_mass) == 3 && cion.name == "DT"), cp1d.ion)
 
                 if cindex === nothing
                     if verbose
-                        println("$(sion.label) --> ?")
+                        println("$(sion.name) --> ?")
                     end
                 else
                     cion = cp1d.ion[cindex]
                     if verbose
-                        println("$(sion.label) --> $(cion.label) @ $(sion.fast_particles_energy)")
+                        println("$(sion.name) --> $(cion.name) @ $(sion.fast_particles_energy)")
                     end
 
                     taus = slowing_down_time.(ne, Te, particle_mass, particle_charge)
@@ -454,7 +454,7 @@ function sivukhin_fraction(cp1d::IMAS.core_profiles__profiles_1d, particle_energ
         if !ismissing(ion, :temperature) # ion temperature may be missing for purely fast-ions species
             ni = ion.density_thermal
             if !all(ni .>= 0.0)
-                error("Ion `$(ion.label)` has negative densities\n$ni")
+                error("Ion `$(ion.name)` has negative densities\n$ni")
             end
             Zi = avgZ(ion)
             mi = ion.element[1].a

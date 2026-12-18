@@ -138,13 +138,13 @@ function total_fluxes!(
 
     # initialize ions
     for ion in cp1d.ion
-        resize!(total_flux1d.ion, "element[1].a" => ion.element[1].a, "element[1].z_n" => ion.element[1].z_n, "label" => ion.label; wipe=false)
+        resize!(total_flux1d.ion, "element[1].a" => ion.element[1].a, "element[1].z_n" => ion.element[1].z_n, "name" => ion.name; wipe=false)
     end
     for model in core_transport.model
         if !isempty(model.profiles_1d) && time0 >= model.profiles_1d[1].time
             model1d = model.profiles_1d[time0]
             for ion in model1d.ion
-                resize!(total_flux1d.ion, "element[1].a" => ion.element[1].a, "element[1].z_n" => ion.element[1].z_n, "label" => ion.label; wipe=false)
+                resize!(total_flux1d.ion, "element[1].a" => ion.element[1].a, "element[1].z_n" => ion.element[1].z_n, "name" => ion.name; wipe=false)
             end
         end
     end
@@ -157,7 +157,7 @@ function total_fluxes!(
         push!(paths, (:ion, k, :energy))
         push!(paths, (:ion, k, :particles))
     end
-    push!(paths, (:momentum_tor,))
+    push!(paths, (:momentum_phi,))
     push!(paths, (:total_ion_energy,))
 
     # zero out total_flux
@@ -275,7 +275,7 @@ function _diffusivity_terms(dd::IMAS.DD{T}; ne::Vector{T}=T[], Te::Vector{T}=T[]
     pφ = dωdr .* ne .* mi .* Rmaj .^ 2
 
     return (; rho=rho_cp, surf, Leff, ne, ni, Te, Ti, zeff, dlnnedr, dlntedr, dlntidr,
-        Γe, Qe_cond, Qi_cond, pφ, torque=cs1d.torque_tor_inside)
+        Γe, Qe_cond, Qi_cond, pφ, torque=cs1d.torque_phi_inside)
 end
 
 """
@@ -499,7 +499,7 @@ function tearing_mode_transport!(
 
     qi = zeros(eltype(m1d.electrons.energy.flux), length(gridpoints))
     for ion in cp1d.ion
-        mion = resize!(m1d.ion, "element[1].a" => ion.element[1].a, "element[1].z_n" => ion.element[1].z_n, "label" => ion.label)
+        mion = resize!(m1d.ion, "element[1].a" => ion.element[1].a, "element[1].z_n" => ion.element[1].z_n, "name" => ion.name)
         if !ismissing(ion, :density_thermal) && all(ion.density_thermal .> 0.0)
             mion.particles.flux = flux(D, ion.density_thermal)
             if !ismissing(ion, :temperature)
@@ -519,9 +519,9 @@ function tearing_mode_transport!(
         ω = cp1d.rotation_frequency_tor_sonic
         mi = cp1d.ion[1].element[1].a * mks.m_p
         dωdρ = gradient(rho, ω)[gridpoints]
-        m1d.momentum_tor.flux = @. -chi_tor * W * mi * ne[gridpoints] * R0^2 * dωdρ / Leff
+        m1d.momentum_phi.flux = @. -chi_tor * W * mi * ne[gridpoints] * R0^2 * dωdρ / Leff
     else
-        m1d.momentum_tor.flux = zero(qi)
+        m1d.momentum_phi.flux = zero(qi)
     end
 
     return m1d

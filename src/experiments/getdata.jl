@@ -41,7 +41,7 @@ function getdata(
         if what == :n_imp
             ch_data = ch.ion[1].n_i_over_n_e
         elseif what ∈ (:v_tor, :ω_tor)
-            ch_data = ch.ion[1].velocity_tor
+            ch_data = ch.ion[1].velocity_phi
         elseif what == :zeff
             ch_data = ch.zeff
         else

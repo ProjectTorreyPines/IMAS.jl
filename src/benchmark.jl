@@ -104,11 +104,11 @@ function benchmark(dd_ben::IMAS.DD{T}, times::AbstractVector{Float64}) where {T<
             end
 
             # momentum torque flux
-            if !ismissing(ct1d_ben_total, :momentum_tor) && !ismissing(cs1d_ben_total, :momentum_tor)
-                rho0 = rho_ben[ct1d_ben_total.momentum_tor.flux.!=0.0]
-                flux_from_source = IMAS.interp1d(rho_source, cs1d_ben_total.torque_tor_inside).(rho0) ./ surface_interp.(rho0)
-                ct1d_cst.momentum_tor.flux = [benchmark(
-                    rho_flux, ct1d_ben_total.momentum_tor.flux,
+            if !ismissing(ct1d_ben_total, :momentum_phi) && !ismissing(cs1d_ben_total, :momentum_phi)
+                rho0 = rho_ben[ct1d_ben_total.momentum_phi.flux.!=0.0]
+                flux_from_source = IMAS.interp1d(rho_source, cs1d_ben_total.torque_phi_inside).(rho0) ./ surface_interp.(rho0)
+                ct1d_cst.momentum_phi.flux = [benchmark(
+                    rho_flux, ct1d_ben_total.momentum_phi.flux,
                     rho0, flux_from_source)]
             end
 
@@ -153,9 +153,9 @@ function benchmark(dd_ben::IMAS.DD{T}, dd_ref::IMAS.DD{T}, times::AbstractVector
         eqt1d_cst.psi = [benchmark(
             eqt1d_ben.psi_norm, eqt1d_ben.psi,
             eqt1d_ref.psi_norm, eqt1d_ref.psi)]
-        eqt1d_cst.j_tor = [benchmark(
-            eqt1d_ben.psi_norm, eqt1d_ben.j_tor,
-            eqt1d_ref.psi_norm, eqt1d_ref.j_tor)]
+        eqt1d_cst.j_phi = [benchmark(
+            eqt1d_ben.psi_norm, eqt1d_ben.j_phi,
+            eqt1d_ref.psi_norm, eqt1d_ref.j_phi)]
 
         # core profiles
         cp1d_ben = dd_ben.core_profiles.profiles_1d[time0]

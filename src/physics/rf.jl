@@ -92,7 +92,7 @@ function ech_resonance_layer(eqt::IMAS.equilibrium__time_slice{T}, frequency::T;
         Bωce_over_Btot = fundamental_B_ec_resonance ./ vacuum_Bt
     else
         Br, Bz = Br_Bz(eqt2d)
-        Bωce_over_Btot = fundamental_B_ec_resonance ./ sqrt.(eqt2d.b_field_tor .^ 2 .+ Br .^ 2 .+ Bz .^ 2)
+        Bωce_over_Btot = fundamental_B_ec_resonance ./ sqrt.(eqt2d.b_field_phi .^ 2 .+ Br .^ 2 .+ Bz .^ 2)
     end
 
     RA = eqt.global_quantities.magnetic_axis.r

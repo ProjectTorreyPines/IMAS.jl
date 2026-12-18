@@ -143,7 +143,7 @@ function list_ions!(ct::IMAS.core_transport, ions::Set{Symbol}; time0::Float64)
         index = nearest_causal_time(time, time0; bounds_error=false).index
         ct1d = model.profiles_1d[index]
         for ion in ct1d.ion
-            push!(ions, Symbol(ion.label))
+            push!(ions, Symbol(ion.name))
         end
     end
     return ions
@@ -157,7 +157,7 @@ function list_ions!(cp::IMAS.core_profiles, ions::Set{Symbol}; time0::Float64)
     index = nearest_causal_time(time, time0; bounds_error=false).index
     cp1d = cp.profiles_1d[index]
     for ion in cp1d.ion
-        push!(ions, Symbol(ion.label))
+        push!(ions, Symbol(ion.name))
     end
     return ions
 end
@@ -171,7 +171,7 @@ function list_ions!(cs::IMAS.core_sources, ions::Set{Symbol}; time0::Float64)
         index = nearest_causal_time(time, time0; bounds_error=false).index
         sc1d = source.profiles_1d[index]
         for ion in sc1d.ion
-            push!(ions, Symbol(ion.label))
+            push!(ions, Symbol(ion.name))
         end
     end
     return ions
@@ -200,7 +200,7 @@ push!(document[Symbol("Physics profiles")], :list_ions)
         ion_symbol::Symbol;
         fast::Bool=false)
 
-Fills the `ion.element` structure with the a and z_n information, also updates the `ion.label`
+Fills the `ion.element` structure with the a and z_n information, also updates the `ion.name`
 """
 function ion_element!(
     ion::Union{IMAS.core_profiles__profiles_1d___ion,IMAS.core_sources__source___profiles_1d___ion},
@@ -213,7 +213,7 @@ function ion_element!(
 
     element.z_n = z_n
     element.a = a
-    ion.label = label
+    ion.name = label
 
     return ion.element
 end
@@ -548,7 +548,7 @@ end
     greenwald_density(ps::IMAS.pulse_schedule; time0=global_time(ps))
 """
 function greenwald_density(ps::IMAS.pulse_schedule; time0=global_time(ps))
-    ip = get_time_array(ps.flux_control.i_plasma, :reference, time0, :linear)
+    ip = get_time_array(ps.flux_control.ip, :reference, time0, :linear)
     minor_radius = get_time_array(ps.position_control.minor_radius, :reference, time0, :linear)
     return greenwald_density(ip, minor_radius)
 end
@@ -1143,7 +1143,7 @@ function species(cp1d::IMAS.core_profiles__profiles_1d; only_electrons_ions::Sym
     if only_electrons_ions ∈ (:all, :ions)
         if only_thermal_fast ∈ (:all, :thermal)
             dd_thermal = (
-                (index=k, name=Symbol(ion.label)) for
+                (index=k, name=Symbol(ion.name)) for
                 (k, ion) in enumerate(cp1d.ion) if !ismissing(ion, :density_thermal) && (return_zero_densities || sum(ion.density_thermal) > 0.0)
             )
             for item in dd_thermal
@@ -1152,7 +1152,7 @@ function species(cp1d::IMAS.core_profiles__profiles_1d; only_electrons_ions::Sym
         end
         if only_thermal_fast ∈ (:all, :fast)
             dd_fast = (
-                (index=k, name=Symbol("$(ion.label)_fast")) for
+                (index=k, name=Symbol("$(ion.name)_fast")) for
                 (k, ion) in enumerate(cp1d.ion) if !ismissing(ion, :density_fast) && (return_zero_densities || sum(ion.density_fast) > 0.0)
             )
             for item in dd_fast
@@ -1212,7 +1212,7 @@ function enforce_quasi_neutrality!(cp1d::IMAS.core_profiles__profiles_1d, specie
 
     else
         # identify ion species
-        species_indx = findfirst(Symbol(ion.label) == species for ion in cp1d.ion)
+        species_indx = findfirst(Symbol(ion.name) == species for ion in cp1d.ion)
         @assert species_indx !== nothing
         ion0 = cp1d.ion[species_indx]
 
@@ -1290,7 +1290,7 @@ function lump_ions_as_bulk_and_impurity(cp1d::IMAS.core_profiles__profiles_1d{T}
         for ix in index
             ratios[:, ix] ./= ntot
         end
-        @assert all(n -> n > 0.0, ntot)# "Species $([ions[ix].label for ix in index]) have zero density: $(ntot)"
+        @assert all(n -> n > 0.0, ntot)# "Species $([ions[ix].name for ix in index]) have zero density: $(ntot)"
     end
 
     ne = cp1d.electrons.density_thermal
@@ -1310,7 +1310,7 @@ function lump_ions_as_bulk_and_impurity(cp1d::IMAS.core_profiles__profiles_1d{T}
     push!(ions2, IMAS.core_profiles__profiles_1d___ion{T}())
     bulk = ions2[end]
     resize!(bulk.element, 1)
-    bulk.label = "bulk"
+    bulk.name = "bulk"
     bulk.element[1].z_n = 1.0
     setproperty!(bulk, :density_thermal, n1; error_on_missing_coordinates=false)
 
@@ -1318,7 +1318,7 @@ function lump_ions_as_bulk_and_impurity(cp1d::IMAS.core_profiles__profiles_1d{T}
     push!(ions2, IMAS.core_profiles__profiles_1d___ion{T}())
     impu = ions2[end]
     resize!(impu.element, 1)
-    impu.label = "impurity"
+    impu.name = "impurity"
     impu.element[1].z_n = Zi
     setproperty!(impu, :density_thermal, ni; error_on_missing_coordinates=false)
 
@@ -1361,7 +1361,7 @@ function unbundle_DT!(cp1d::IMAS.core_profiles__profiles_1d; dt_fraction::Real=0
 
     # Find DT species
     for (i, ion) in enumerate(cp1d.ion)
-        if ion.label == "DT"
+        if ion.name == "DT"
             push!(dt_indices, i)
         end
     end
@@ -1377,7 +1377,7 @@ function unbundle_DT!(cp1d::IMAS.core_profiles__profiles_1d; dt_fraction::Real=0
 
         # Create D species
         d_ion = deepcopy(dt_ion)
-        d_ion.label = "D"
+        d_ion.name = "D"
         d_ion.element[1].z_n = 1.0
         d_ion.element[1].a = 2.014
 
@@ -1397,7 +1397,7 @@ function unbundle_DT!(cp1d::IMAS.core_profiles__profiles_1d; dt_fraction::Real=0
 
         # Create T species
         t_ion = deepcopy(dt_ion)
-        t_ion.label = "T"
+        t_ion.name = "T"
         t_ion.element[1].z_n = 1.0
         t_ion.element[1].a = 3.016
 
@@ -1451,9 +1451,9 @@ function bundle_DT!(cp1d::IMAS.core_profiles__profiles_1d; d_label::String="D", 
 
     # Find D and T species
     for (i, ion) in enumerate(cp1d.ion)
-        if ion.label == d_label
+        if ion.name == d_label
             d_idx = i
-        elseif ion.label == t_label
+        elseif ion.name == t_label
             t_idx = i
         end
     end
@@ -1468,7 +1468,7 @@ function bundle_DT!(cp1d::IMAS.core_profiles__profiles_1d; d_label::String="D", 
 
     # Create DT species by combining D and T
     dt_ion = deepcopy(d_ion)  # Start with D as template
-    dt_ion.label = "DT"
+    dt_ion.name = "DT"
     dt_ion.element[1].z_n = 1.0  # Effective charge
     dt_ion.element[1].a = 2.5  # Average atomic mass
 
@@ -1591,7 +1591,7 @@ The main ion specie will be adjusted to have quasineutrality.
 """
 function new_impurity_fraction!(cp1d::IMAS.core_profiles__profiles_1d, impurity_name::Symbol, impurity_ne_fraction::Real)
     impurity_label = ion_properties(impurity_name).label
-    species_indx = findfirst(ion.label == impurity_label for ion in cp1d.ion)
+    species_indx = findfirst(ion.name == impurity_label for ion in cp1d.ion)
     if species_indx === nothing
         resize!(cp1d.ion, length(cp1d.ion) + 1)
         new_ion = cp1d.ion[end]
@@ -1607,7 +1607,7 @@ function new_impurity_fraction!(cp1d::IMAS.core_profiles__profiles_1d, impurity_
     new_ion.temperature = cp1d.ion[1].temperature
 
     main_ion = cp1d.ion[1]
-    IMAS.enforce_quasi_neutrality!(cp1d, Symbol(main_ion.label))
+    IMAS.enforce_quasi_neutrality!(cp1d, Symbol(main_ion.name))
 
     return cp1d
 end

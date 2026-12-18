@@ -21,7 +21,7 @@ function fusion_source!(cs::IMAS.core_sources, cp::IMAS.core_profiles; DD_fusion
     end
 
     cp1d = cp.profiles_1d[]
-    ion_list = (ion.label for ion in cp1d.ion)
+    ion_list = (ion.name for ion in cp1d.ion)
     if "T" in ion_list || "DT" in ion_list
         D_T_to_He4_source!(cs, cp; combine_DT=("DT" in ion_list))
     elseif DD_fusion
@@ -81,7 +81,7 @@ function ohmic_source!(dd::IMAS.DD)
         gm9_itp = cubic_interp1d(rho_eq, eqt1d.gm9)
         f_itp = cubic_interp1d(rho_eq, eqt1d.f)
         b0 = eqt.global_quantities.vacuum_toroidal_field.b0
-        powerDensityOhm = @. (cp1d.j_tor * gm9_itp(x)) * (j_ohmic * b0) / (f_itp(x) * gm1_itp(x) * cp1d.conductivity_parallel)
+        powerDensityOhm = @. (cp1d.j_phi * gm9_itp(x)) * (j_ohmic * b0) / (f_itp(x) * gm1_itp(x) * cp1d.conductivity_parallel)
         source = resize!(dd.core_sources.source, :ohmic; wipe=false)
         new_source(source, source.identifier.index, "ohmic", x, cp1d.grid.volume, cp1d.grid.area;
             electrons_energy=powerDensityOhm,
@@ -215,7 +215,7 @@ function time_derivative_source!(dd::IMAS.DD, cp1d_old::IMAS.core_profiles__prof
     cs1d = source.profiles_1d[]
     resize!(cs1d.ion, length(cp1d.ion); wipe=false)
     for (k, (ion, ion_old)) in enumerate(zip(cp1d.ion, cp1d_old.ion))
-        cs1d.ion[k].label = ion.label
+        cs1d.ion[k].name = ion.name
         fill!(cs1d.ion[k].element, ion.element)
         if Δt == 0.0 || ismissing(ion, :density_thermal)
             cs1d.ion[k].particles_inside = cs1d.ion[k].particles = zero(cp1d.grid.volume)
@@ -380,22 +380,22 @@ _core_sources_integral_value_keys[:particles_inside] = :particles
 _core_sources_integral_value_keys[:particles] = :particles_inside
 _core_sources_integral_value_keys[:current_parallel_inside] = :j_parallel
 _core_sources_integral_value_keys[:j_parallel] = :current_parallel_inside
-_core_sources_integral_value_keys[:torque_tor_inside] = :momentum_tor
-_core_sources_integral_value_keys[:momentum_tor] = :torque_tor_inside
+_core_sources_integral_value_keys[:torque_phi_inside] = :momentum_phi
+_core_sources_integral_value_keys[:momentum_phi] = :torque_phi_inside
 
 const _core_sources_value_keys = Dict{Symbol,Symbol}()
 _core_sources_value_keys[:energy] = :power_inside
 _core_sources_value_keys[:total_ion_energy] = :total_ion_power_inside
 _core_sources_value_keys[:particles] = :particles_inside
 _core_sources_value_keys[:j_parallel] = :current_parallel_inside
-_core_sources_value_keys[:momentum_tor] = :torque_tor_inside
+_core_sources_value_keys[:momentum_phi] = :torque_phi_inside
 
 const _core_sources_integral_keys = Dict{Symbol,Symbol}()
 _core_sources_integral_keys[:power_inside] = :energy
 _core_sources_integral_keys[:total_ion_power_inside] = :total_ion_energy
 _core_sources_integral_keys[:particles_inside] = :particles
 _core_sources_integral_keys[:current_parallel_inside] = :j_parallel
-_core_sources_integral_keys[:torque_tor_inside] = :momentum_tor
+_core_sources_integral_keys[:torque_phi_inside] = :momentum_phi
 
 """
     total_sources(
@@ -410,7 +410,7 @@ _core_sources_integral_keys[:torque_tor_inside] = :momentum_tor
 Returns core_sources__source___profiles_1d with sources totals and possiblity to
 
   - include/exclude certain sources based on their unique index identifier
-  - include only certain fields among these: [:particles_inside, :energy, :power_inside, :momentum_tor, :total_ion_power_inside, :total_ion_energy, :j_parallel, :torque_tor_inside, :current_parallel_inside, :particles]
+  - include only certain fields among these: [:particles_inside, :energy, :power_inside, :momentum_phi, :total_ion_power_inside, :total_ion_energy, :j_parallel, :torque_phi_inside, :current_parallel_inside, :particles]
 """
 function total_sources(
     core_sources::IMAS.core_sources{T},
@@ -451,13 +451,13 @@ function total_sources!(
 
     # initialize ions (get list of ions by looking both under core_profiles and core_sources)
     for ion in cp1d.ion
-        resize!(total_source1d.ion, "element[1].a" => ion.element[1].a, "element[1].z_n" => ion.element[1].z_n, "label" => ion.label; wipe=false)
+        resize!(total_source1d.ion, "element[1].a" => ion.element[1].a, "element[1].z_n" => ion.element[1].z_n, "name" => ion.name; wipe=false)
     end
     for source in core_sources.source
         if !isempty(source.profiles_1d) && source.profiles_1d[1].time <= time0
             source1d = source.profiles_1d[1]
             for ion in source1d.ion
-                resize!(total_source1d.ion, "element[1].a" => ion.element[1].a, "element[1].z_n" => ion.element[1].z_n, "label" => ion.label; wipe=false)
+                resize!(total_source1d.ion, "element[1].a" => ion.element[1].a, "element[1].z_n" => ion.element[1].z_n, "name" => ion.name; wipe=false)
             end
         end
     end
@@ -499,7 +499,7 @@ function total_sources!(
         ids1_ids2 = [(total_source1d, source1d), (total_source1d.electrons, source1d.electrons)]
         for total_source1d_ion in total_source1d.ion
             for source1d_ion in source1d.ion
-                if total_source1d_ion.label == source1d_ion.label
+                if total_source1d_ion.name == source1d_ion.name
                     push!(ids1_ids2, (total_source1d_ion, source1d_ion))
                 end
             end
@@ -822,17 +822,17 @@ function new_source(
 
     if momentum_tor !== missing
         value = momentum_tor
-        setproperty!(cs1d, :momentum_tor, value; error_on_missing_coordinates=false)
-        setproperty!(cs1d, :torque_tor_inside, cumtrapz(volume, value); error_on_missing_coordinates=false)
+        setproperty!(cs1d, :momentum_phi, value; error_on_missing_coordinates=false)
+        setproperty!(cs1d, :torque_phi_inside, cumtrapz(volume, value); error_on_missing_coordinates=false)
     elseif torque_tor_inside !== missing
         value = torque_tor_inside
-        setproperty!(cs1d, :torque_tor_inside, value; error_on_missing_coordinates=false)
-        setproperty!(cs1d, :momentum_tor, gradient(volume, value); error_on_missing_coordinates=false)
+        setproperty!(cs1d, :torque_phi_inside, value; error_on_missing_coordinates=false)
+        setproperty!(cs1d, :momentum_phi, gradient(volume, value); error_on_missing_coordinates=false)
     else
-        setproperty!(cs1d, :momentum_tor, zero(volume); error_on_missing_coordinates=false)
-        setproperty!(cs1d, :torque_tor_inside, zero(volume); error_on_missing_coordinates=false)
+        setproperty!(cs1d, :momentum_phi, zero(volume); error_on_missing_coordinates=false)
+        setproperty!(cs1d, :torque_phi_inside, zero(volume); error_on_missing_coordinates=false)
     end
-    csglbl.torque_tor = cs1d.torque_tor_inside[end]
+    csglbl.torque_phi = cs1d.torque_phi_inside[end]
 
     return source
 end

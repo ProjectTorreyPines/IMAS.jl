@@ -1449,7 +1449,7 @@ function flux_surfaces(eqt::equilibrium__time_slice{T1}, wall_r::AbstractVector{
         :q,
         :surface,
         :dvolume_dpsi,
-        :j_tor,
+        :j_phi,
         :gm1,
         :gm2,
         :gm4,
@@ -1598,7 +1598,7 @@ function _flux_surfaces_from_traced!(eqt::equilibrium__time_slice{T1}, eqt2d, su
         eqt1d.gm2[k] = flux_surface_avg(tmp, surface)
 
         # j_tor = <j_tor/R> / <1/R> [A/m²]
-        eqt1d.j_tor[k] =
+        eqt1d.j_phi[k] =
             (
                 -(eqt1d.dpressure_dpsi[k] + eqt1d.f_df_dpsi[k] * eqt1d.gm1[k] / mks.μ_0) *
                 (2π)
@@ -1699,9 +1699,9 @@ function _flux_surfaces_from_traced!(eqt::equilibrium__time_slice{T1}, eqt2d, su
     # beta_pol
     eqt.global_quantities.beta_pol = abs(avg_press / (Bpave^2 / 2.0 / mks.μ_0))
 
-    # beta_normal
+    # beta_tor_norm
     ip = eqt.global_quantities.ip / 1e6
-    eqt.global_quantities.beta_normal = eqt.global_quantities.beta_tor / abs(ip / a / Btvac) * 100
+    eqt.global_quantities.beta_tor_norm = eqt.global_quantities.beta_tor / abs(ip / a / Btvac) * 100
 
     return eqt
 end

@@ -102,7 +102,7 @@ push!(document[Symbol("Physics nuclear")], :reactivity)
 Calculates the number of D-T thermal fusion reactions to He4 in [reactions/m³/s]
 """
 function D_T_to_He4_reactions(cp1d::IMAS.core_profiles__profiles_1d; polarized_fuel_fraction::Real=0.0)
-    ion_list = (ion.label for ion in cp1d.ion)
+    ion_list = (ion.name for ion in cp1d.ion)
     result = zero(cp1d.electrons.density_thermal)
 
     if "D" in ion_list && "T" in ion_list
@@ -136,7 +136,7 @@ Calculates the number of D-D thermal fusion reactions to He3 in [reactions/m³/s
 NOTE: includes the 1/2 factor that avoids double counting pairs of identical reactants
 """
 function D_D_to_He3_reactions(cp1d::IMAS.core_profiles__profiles_1d)
-    ion_list = (ion.label for ion in cp1d.ion)
+    ion_list = (ion.name for ion in cp1d.ion)
     result = zero(cp1d.electrons.density_thermal)
 
     if "D" in ion_list
@@ -168,7 +168,7 @@ Calculates the number of D-D thermal fusion reactions to T in [reactions/m³/s]
 NOTE: includes the 1/2 factor that avoids double counting pairs of identical reactants
 """
 function D_D_to_T_reactions(cp1d::IMAS.core_profiles__profiles_1d)
-    ion_list = (ion.label for ion in cp1d.ion)
+    ion_list = (ion.name for ion in cp1d.ion)
     result = zero(cp1d.electrons.density_thermal)
 
     if "D" in ion_list
@@ -470,7 +470,7 @@ If D+T plasma, then D+D is neglected
 """
 function fusion_plasma_power(cp1d::IMAS.core_profiles__profiles_1d)
     cp = parent(parent(cp1d))
-    ion_list = (ion.label for ion in cp1d.ion)
+    ion_list = (ion.name for ion in cp1d.ion)
     if "T" in ion_list || "DT" in ion_list
         polarized_fuel_fraction = getproperty(cp.global_quantities, :polarized_fuel_fraction, 0.0)
         tot_pow = D_T_to_He4_plasma_power(cp1d; polarized_fuel_fraction)
@@ -499,7 +499,7 @@ Calculates the total fusion power in [W]
 If D+T plasma, then D+D is neglected
 """
 function fusion_power(cp1d::IMAS.core_profiles__profiles_1d{T}; DD_fusion::Bool=false) where {T<:Real}
-    ion_list = (ion.label for ion in cp1d.ion)
+    ion_list = (ion.name for ion in cp1d.ion)
     if "T" in ion_list || "DT" in ion_list
         cp = top_ids(cp1d)
         polarized_fuel_fraction = getproperty(cp.global_quantities, :polarized_fuel_fraction, 0.0)
@@ -548,7 +548,7 @@ If D+T plasma, then D+D is neglected
 """
 function fusion_neutron_power(cp1d::IMAS.core_profiles__profiles_1d)
     cp = parent(parent(cp1d))
-    ion_list = (ion.label for ion in cp1d.ion)
+    ion_list = (ion.name for ion in cp1d.ion)
     if "T" in ion_list || "DT" in ion_list
         polarized_fuel_fraction = getproperty(cp.global_quantities, :polarized_fuel_fraction, 0.0)
         tot_pow = D_T_to_He4_plasma_power(cp1d; polarized_fuel_fraction) * 4.0

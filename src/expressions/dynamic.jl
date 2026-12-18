@@ -141,7 +141,7 @@ dyexp["core_profiles.profiles_1d[:].j_total"] =
         end
     end
 
-dyexp["core_profiles.profiles_1d[:].j_tor"] =
+dyexp["core_profiles.profiles_1d[:].j_phi"] =
     (; dd, profiles_1d, _...) -> begin
         rho_tor_norm = profiles_1d.grid.rho_tor_norm
         eqt = dd.equilibrium.time_slice[profiles_1d.time]
@@ -198,7 +198,7 @@ dyexp["equilibrium.time_slice[:].global_quantities.q_axis"] =
 dyexp["equilibrium.time_slice[:].global_quantities.q_min"] =
     (; time_slice, _...) -> minimum(time_slice.profiles_1d.q)
 
-dyexp["equilibrium.time_slice[:].global_quantities.psi_axis"] =
+dyexp["equilibrium.time_slice[:].global_quantities.psi_magnetic_axis"] =
     (; time_slice, _...) -> time_slice.profiles_1d.psi[1]
 
 dyexp["equilibrium.time_slice[:].global_quantities.psi_boundary"] =
@@ -223,7 +223,7 @@ dyexp["equilibrium.time_slice[:].global_quantities.vacuum_toroidal_field.b0"] =
 dyexp["equilibrium.time_slice[:].global_quantities.vacuum_toroidal_field.r0"] =
     (; dd, _...) -> dd.pulse_schedule.tf.r0
 
-dyexp["equilibrium.time_slice[:].global_quantities.magnetic_axis.b_field_tor"] =
+dyexp["equilibrium.time_slice[:].global_quantities.magnetic_axis.b_field_phi"] =
     (; time_slice, _...) -> time_slice.global_quantities.vacuum_toroidal_field.b0 * time_slice.global_quantities.vacuum_toroidal_field.r0 / time_slice.boundary.geometric_axis.r
 
 dyexp["equilibrium.time_slice[:].profiles_1d.geometric_axis.r"] =
@@ -292,11 +292,11 @@ dyexp["equilibrium.time_slice[:].boundary.squareness"] =
         return -mxh.s[2]
     end
 
-dyexp["equilibrium.time_slice[:].profiles_1d.j_tor"] =
+dyexp["equilibrium.time_slice[:].profiles_1d.j_phi"] =
     (; profiles_1d, _...) -> J_tor(profiles_1d)
 
 dyexp["equilibrium.time_slice[:].profiles_1d.j_parallel"] =
-    (; time_slice, profiles_1d, _...) -> Jtor_2_Jpar(profiles_1d.rho_tor_norm, profiles_1d.j_tor, true, time_slice)
+    (; time_slice, profiles_1d, _...) -> Jtor_2_Jpar(profiles_1d.rho_tor_norm, profiles_1d.j_phi, true, time_slice)
 
 
 dyexp["equilibrium.time_slice[:].profiles_1d.dpressure_dpsi"] =
@@ -331,7 +331,7 @@ dyexp["equilibrium.time_slice[:].profiles_2d[:].r"] =
 dyexp["equilibrium.time_slice[:].profiles_2d[:].z"] =
     (; profiles_2d, _...) -> profiles_2d.grid.dim2' .* ones(length(profiles_2d.grid.dim1))
 
-dyexp["equilibrium.time_slice[:].profiles_2d[:].b_field_tor"] =
+dyexp["equilibrium.time_slice[:].profiles_2d[:].b_field_phi"] =
     (; time_slice, profiles_2d, _...) -> begin
         psi = time_slice.profiles_1d.psi
         fpol = time_slice.profiles_1d.f
@@ -349,7 +349,7 @@ dyexp["equilibrium.time_slice[:].profiles_2d[:].b_field_z"] =
         return Br_Bz(profiles_2d).Bz
     end
 
-dyexp["equilibrium.time_slice[:].profiles_2d[:].j_tor"] =
+dyexp["equilibrium.time_slice[:].profiles_2d[:].j_phi"] =
     (; profiles_2d, _...) -> begin
         dim1, dim2 = profiles_2d.grid.dim1, profiles_2d.grid.dim2
         dBzdR = gradient(dim1, dim2, profiles_2d.b_field_z, 1)
@@ -412,15 +412,15 @@ dyexp["core_sources.source[:].profiles_1d[:].j_parallel"] =
     end
 
 
-dyexp["core_sources.source[:].profiles_1d[:].torque_tor_inside"] =
+dyexp["core_sources.source[:].profiles_1d[:].torque_phi_inside"] =
     (; profiles_1d, _...) -> begin
-        momentum_tor = profiles_1d.momentum_tor
+        momentum_tor = profiles_1d.momentum_phi
         cumtrapz(profiles_1d.grid.volume, momentum_tor)
     end
 
-dyexp["core_sources.source[:].profiles_1d[:].momentum_tor"] =
+dyexp["core_sources.source[:].profiles_1d[:].momentum_phi"] =
     (; profiles_1d, _...) -> begin
-        torque_tor_inside = profiles_1d.torque_tor_inside
+        torque_tor_inside = profiles_1d.torque_phi_inside
         gradient(profiles_1d.grid.volume, torque_tor_inside)
     end
 
@@ -633,7 +633,7 @@ dyexp["summary.global_quantities.beta_tor_mhd.value"] =
     (; dd, summary, _...) -> [dd.equilibrium.time_slice[time0].global_quantities.beta_tor for time0 in summary.time]
 
 dyexp["summary.global_quantities.beta_tor_norm_mhd.value"] =
-    (; dd, summary, _...) -> [dd.equilibrium.time_slice[time0].global_quantities.beta_normal for time0 in summary.time]
+    (; dd, summary, _...) -> [dd.equilibrium.time_slice[time0].global_quantities.beta_tor_norm for time0 in summary.time]
 
 dyexp["summary.global_quantities.beta_tor_norm.value"] =
     (; dd, summary, _...) -> [beta_tor_norm(dd.equilibrium.time_slice[time0], dd.core_profiles.profiles_1d[time0]) for time0 in summary.time]

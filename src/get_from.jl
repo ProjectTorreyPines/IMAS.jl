@@ -13,7 +13,7 @@ function get_from(dd::IMAS.DD{T}, what::Val{:ip}, from_where::Symbol; time0::Flo
     elseif from_where == :core_profiles
         return Ip(dd.core_profiles.profiles_1d[time0], dd.equilibrium.time_slice[time0])
     elseif from_where == :pulse_schedule
-        return get_time_array(dd.pulse_schedule.flux_control.i_plasma, :reference, time0, :linear)
+        return get_time_array(dd.pulse_schedule.flux_control.ip, :reference, time0, :linear)
     end
     return error("`get_from(dd, $what, Val(:$from_where))` doesn't exist yet")
 end
@@ -43,10 +43,10 @@ function get_from(dd::IMAS.DD{T}, what::Val{:vloop}, from_where::Symbol; time0::
     return error("`get_from(dd, $what, Val(:$from_where))` doesn't exist yet")
 end
 
-# beta_normal [-]
+# beta_tor_norm [-]
 function get_from(dd::IMAS.DD{T}, what::Val{:βn}, from_where::Symbol; time0::Float64=dd.global_time)::T where {T<:Real}
     if from_where == :equilibrium
-        return dd.equilibrium.time_slice[time0].global_quantities.beta_normal
+        return dd.equilibrium.time_slice[time0].global_quantities.beta_tor_norm
     elseif from_where == :core_profiles
         return beta_tor_norm(dd.equilibrium.time_slice[time0], dd.core_profiles.profiles_1d[time0])
     end

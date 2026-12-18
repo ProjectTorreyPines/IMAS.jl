@@ -357,8 +357,8 @@ function Ip(eqt::IMAS.equilibrium__time_slice{T}) where {T<:Real}
 end
 
 function Ip(eqt1d::IMAS.equilibrium__time_slice___profiles_1d{T}) where {T<:Real}
-    # equivalent to: trapz(eqt1d.volume, eqt1d.j_tor .* eqt1d.gm9) / (2π)
-    return trapz(eqt1d.area, eqt1d.j_tor)
+    # equivalent to: trapz(eqt1d.volume, eqt1d.j_phi .* eqt1d.gm9) / (2π)
+    return trapz(eqt1d.area, eqt1d.j_phi)
 end
 
 @compat public Ip

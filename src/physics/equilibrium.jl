@@ -178,7 +178,7 @@ function p_jtor_2_pprime_ffprim_f(eqt1::IMAS.equilibrium__time_slice___profiles_
     one_R2 = eqt1.gm1
 
     presssure = getproperty(eqt1, :pressure, missing)
-    j_tor = getproperty(eqt1, :j_tor, missing)
+    j_tor = getproperty(eqt1, :j_phi, missing)
 
     return calc_pprime_ffprim_f(psi, R, one_R, one_R2, R0, B0; presssure, j_tor)
 end

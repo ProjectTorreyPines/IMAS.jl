@@ -544,13 +544,13 @@ Set `wall.description_2d[?].limiter.unit[1].outline` from input `r` and `z`
 Returns the limiter.unit with the new outline
 """
 function first_wall!(wall::IMAS.wall{T}, r::AbstractVector{T}, z::AbstractVector{T}) where {T<:Real}
-    oute = open_polygon(r, z)
+    # closed contours repeat their first point (IMAS Data Dictionary 4)
+    oute = closed_polygon(r, z)
     d2d = resize!(wall.description_2d, "limiter.type.index" => 0) # there should be only one limiter with type.index=0
     unit = resize!(d2d.limiter.unit, 1)[1]
-    unit.closed = 1
     unit.name = "Contiguous first wall"
-    unit.outline.r = oute.r
-    unit.outline.z = oute.z
+    unit.outline.r = collect(oute.r)
+    unit.outline.z = collect(oute.z)
     return unit
 end
 
@@ -574,7 +574,7 @@ function contiguous_limiter_from_open_limiters!(wall::IMAS.wall{T}) where {T<:Re
     z = T[]
     for d2d in wall.description_2d
         for unit in d2d.limiter.unit
-            if unit.closed == 0
+            if is_open_polygon(unit.outline.r, unit.outline.z)
                 if isempty(r) || sqrt((r[end] - unit.outline.r[1])^2 + (z[end] - unit.outline.z[1])^2) < sqrt((r[end] - unit.outline.r[end])^2 + (z[end] - unit.outline.z[end])^2)
                     append!(r, unit.outline.r)
                     append!(z, unit.outline.z)

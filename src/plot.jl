@@ -208,7 +208,7 @@ end
             elseif coil_numbers
                 series_annotations := [(index(coil), :center, :middle, :red, 6)]
             else
-                series_annotations := [(coil.identifier, :center, :middle, :red, 6)]
+                series_annotations := [(coil.name, :center, :middle, :red, 6)]
             end
             [r_avg], [z_avg]
         end
@@ -248,8 +248,8 @@ end
 
 @recipe function plot_circuit(circuit::IMAS.pf_active__circuit)
     pf_active = top_ids(circuit)
-    supplies_labels = [supply.identifier for supply in pf_active.supply]
-    coils_labels = [coil.identifier for coil in pf_active.coil]
+    supplies_labels = [supply.name for supply in pf_active.supply]
+    coils_labels = [coil.name for coil in pf_active.coil]
     @series begin
         (circuit, supplies_labels, coils_labels)
     end
@@ -573,7 +573,7 @@ end
         end
 
         # j_tor
-        if !ismissing(eqt.profiles_1d, :j_tor)
+        if !ismissing(eqt.profiles_1d, :j_phi)
             @series begin
                 label := ""
                 xlabel := ""
@@ -581,7 +581,7 @@ end
                 normalization := 1E-6
                 ylabel := ""
                 title := "Jtor [MA/m²]"
-                eqt.profiles_1d, :j_tor
+                eqt.profiles_1d, :j_phi
             end
         end
         if core_profiles_overlay
@@ -596,7 +596,7 @@ end
                     normalization := 1E-6
                     ylabel := ""
                     title := "Jtor [MA/m²]"
-                    cp1d, :j_tor
+                    cp1d, :j_phi
                 end
             end
         end
@@ -1506,7 +1506,7 @@ end
             ylim --> plot_extrema.ylim
         end
         markershape --> :none
-        title := "$(ion.label) particle flux"
+        title := "$(ion.name) particle flux"
         label --> ""
         ylabel --> "[s⁻¹/m²]"
         ct1d__ion___particles, :flux
@@ -1528,8 +1528,8 @@ function transport_channel_paths(ions::AbstractVector{<:IDS}, ions_list::Abstrac
         [:electrons, :energy],
         [:total_ion_energy],
         [:electrons, :particles],
-        [:momentum_tor]]
-    available_ions = [Symbol(ion.label) for ion in ions]
+        [:momentum_phi]]
+    available_ions = [Symbol(ion.name) for ion in ions]
     for ion in ions_list
         if ion in available_ions
             kion = findfirst(x -> x == ion, available_ions)
@@ -1913,9 +1913,9 @@ end
             linestyle --> :dashdot
         end
         color := idx
-        title --> "$(cs1di.label) Particles"
+        title --> "$(cs1di.name) Particles"
         if show_condition
-            label := "$name $(cs1di.label) " * @sprintf("[%.3g s⁻¹]", tot) * label
+            label := "$name $(cs1di.name) " * @sprintf("[%.3g s⁻¹]", tot) * label
             if identifier in (:ec, :ic, :lh, :nbi, :pellet)
                 fill0 --> true
             end
@@ -1952,7 +1952,7 @@ end
     end
 end
 
-@recipe function plot_source1d(cs1d::IMAS.core_sources__source___profiles_1d, v::Val{:momentum_tor}, plot_extrema::PlotExtrema=PlotExtrema(cs1d);
+@recipe function plot_source1d(cs1d::IMAS.core_sources__source___profiles_1d, v::Val{:momentum_phi}, plot_extrema::PlotExtrema=PlotExtrema(cs1d);
     name="",
     label="",
     integrated=false,
@@ -1972,8 +1972,8 @@ end
     name, identifier, idx = source_name_identifier(source, name, show_source_number)
 
     tot = 0.0
-    if !ismissing(cs1d, :momentum_tor)
-        tot = trapz(cs1d.grid.volume, cs1d.momentum_tor)
+    if !ismissing(cs1d, :momentum_phi)
+        tot = trapz(cs1d.grid.volume, cs1d.momentum_phi)
     end
     show_condition = show_zeros || identifier in [:total, :time_derivative] || abs(tot) > 0.0
     @series begin
@@ -1987,16 +1987,16 @@ end
             if identifier in (:ec, :ic, :lh, :nbi, :pellet)
                 fill0 --> true
             end
-            if !ismissing(cs1d, :torque_tor_inside) && flux
+            if !ismissing(cs1d, :torque_phi_inside) && flux
                 ylabel --> "[Nm/m²]"
                 normalization = 1.0 ./ cs1d.grid.surface
                 normalization[1] = NaN
                 normalization := normalization
-                cs1d, :torque_tor_inside
-            elseif !integrated && !ismissing(cs1d, :momentum_tor)
-                cs1d, :momentum_tor
-            elseif integrated && !ismissing(cs1d, :torque_tor_inside)
-                cs1d, :torque_tor_inside
+                cs1d, :torque_phi_inside
+            elseif !integrated && !ismissing(cs1d, :momentum_phi)
+                cs1d, :momentum_phi
+            elseif integrated && !ismissing(cs1d, :torque_phi_inside)
+                cs1d, :torque_phi_inside
             else
                 label := ""
                 [NaN], [NaN]
@@ -2348,7 +2348,7 @@ end
             if !ismissing(ion, :temperature)
                 @series begin
                     title --> "Temperatures"
-                    label := ion.label * label
+                    label := ion.name * label
                     linestyle --> :dash
                     ylim --> (0, Inf)
                     ion, :temperature
@@ -2428,9 +2428,9 @@ end
     for (kion, ion) in enumerate(cpt.ion)
         Z = ion.element[1].z_n
         if Z == 1.0
-            lbl = ion.label * label
+            lbl = ion.name * label
         else
-            lbl = "$(ion.label) × " * @sprintf("%.3g", Z) * label
+            lbl = "$(ion.name) × " * @sprintf("%.3g", Z) * label
         end
 
         @series begin
@@ -3219,7 +3219,7 @@ end
 
 @recipe function plot_wd2dvua(annular::IMAS.wall__description_2d___vessel__unit___annular)
     if !ismissing(annular, :thickness)
-        tmp = closed_polygon(annular.centreline.r, annular.centreline.z, Bool(annular.centreline.closed), annular.thickness)
+        tmp = closed_polygon(annular.centreline.r, annular.centreline.z, is_closed_polygon(annular.centreline.r, annular.centreline.z), annular.thickness)
         r, z = tmp.rz
         thickness = tmp.args[1]
 
@@ -3244,7 +3244,7 @@ end
         end
 
     else
-        if Bool(annular.outline_inner.closed)
+        if is_closed_polygon(annular.outline_inner.r, annular.outline_inner.z)
             poly = join_outlines(annular.outline_inner.r, annular.outline_inner.z, annular.outline_outer.r, annular.outline_outer.z)
         else
             poly = ([reverse(annular.outline_inner.r); annular.outline_outer.r], [reverse(annular.outline_inner.z); annular.outline_outer.z])
@@ -3293,11 +3293,8 @@ end
 end
 
 @recipe function plot_wd2dlu(wd2dlu::IMAS.wall__description_2d___limiter__unit)
-    if ismissing(wd2dlu, :closed)
-        poly = closed_polygon(wd2dlu.outline.r, wd2dlu.outline.z)
-    else
-        poly = closed_polygon(wd2dlu.outline.r, wd2dlu.outline.z, Bool(wd2dlu.closed))
-    end
+    # closed contours repeat their first point (IMAS Data Dictionary 4)
+    poly = closed_polygon(wd2dlu.outline.r, wd2dlu.outline.z, is_closed_polygon(wd2dlu.outline.r, wd2dlu.outline.z))
     @series begin
         label --> getproperty(wd2dlu, :name, "")
         poly.r, poly.z
@@ -4285,7 +4282,7 @@ nice_field_symbols["psi"] = () -> latex_support() ? L"\psi" : "ψ"
 nice_field_symbols["psi_norm"] = () -> latex_support() ? L"\psi_\mathrm{N}" : "ψₙ"
 nice_field_symbols["rotation_frequency_tor_sonic"] = "Sonic rotation"
 nice_field_symbols["rotation_frequency_tor"] = "Toroidal rotation"
-nice_field_symbols["i_plasma"] = "Plasma current"
+nice_field_symbols["ip"] = "Plasma current"
 nice_field_symbols["b_field_tor_vacuum_r"] = "B₀×R₀"
 nice_field_symbols["rho_tor_norm_width"] = "w₀"
 nice_field_symbols["geometric_axis.r"] = "Rgeo"

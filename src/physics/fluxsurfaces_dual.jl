@@ -324,7 +324,7 @@ function flux_surfaces(eqt::equilibrium__time_slice{D}, wall_r::AbstractVector{T
 
     for item in (:b_field_average, :b_field_max, :b_field_min, :elongation, :triangularity_lower, :triangularity_upper,
         :squareness_lower_inner, :squareness_lower_outer, :squareness_upper_inner, :squareness_upper_outer, :r_inboard, :r_outboard,
-        :q, :surface, :dvolume_dpsi, :j_tor, :gm1, :gm2, :gm4, :gm5, :gm8, :gm9, :gm10, :fsa_bp, :trapped_fraction)
+        :q, :surface, :dvolume_dpsi, :j_phi, :gm1, :gm2, :gm4, :gm5, :gm8, :gm9, :gm10, :fsa_bp, :trapped_fraction)
         setproperty!(eqt1d, item, zeros(D, size(eqt1d.psi)))
     end
 
