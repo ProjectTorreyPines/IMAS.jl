@@ -114,7 +114,7 @@ const RTOL = 1e-2
         @test cs1d.electrons.energy[end]           ≈ 533607.5978965254    rtol = RTOL
         @test cs1d.electrons.particles_inside[end] ≈ 3.906115035332959e20 rtol = RTOL
         @test cs1d.total_ion_power_inside[end]     ≈ 753849.1448460417    rtol = RTOL
-        @test cs1d.torque_tor_inside[end]          ≈ 4.449586129377494    rtol = RTOL
+        @test cs1d.torque_phi_inside[end]          ≈ 4.449586129377494    rtol = RTOL
     end
 
     # find_levels_from_P (sol.jl) — cubic_interp1d for P(r)/r(P) and r_mid(ψ),

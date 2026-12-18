@@ -36,7 +36,7 @@ function get_from(dd::IMAS.DD{T}, what::Val{:vloop}, from_where::Symbol; time0::
     elseif from_where == :core_profiles
         return vloop(dd.core_profiles.profiles_1d[time0], dd.equilibrium.time_slice[time0])
     elseif from_where == :pulse_schedule
-        return get_time_array(dd.pulse_schedule.flux_control.loop_voltage, :reference, time0, :linear)
+        return get_time_array(dd.pulse_schedule.flux_control.v_loop, :reference, time0, :linear)
     elseif from_where == :controllers__ip
         return vloop(dd.controllers; time0)
     end

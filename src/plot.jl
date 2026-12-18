@@ -937,7 +937,7 @@ Keyword arguments:
     aspect_ratio --> :equal
     xguide --> "R [m]"
     yguide --> "Z [m]"
-    title --> "ξ$(component === :parallel ? "∥" : "⊥") ($(part)), n=$(mode.n_tor)"
+    title --> "ξ$(component === :parallel ? "∥" : "⊥") ($(part)), n=$(mode.n_phi)"
 
     # displacement on the poloidal cross-section
     @series begin
