@@ -529,8 +529,8 @@ dyexp["pulse_schedule.tf.r0"] =
 # First and last values are held, since pulse_schedule references are queried outside of the measured time range.
 dyexp["pulse_schedule.tf.b_field_tor_vacuum.reference"] =
     (; dd, tf, _...) -> begin
-        if hasdata(dd.tf.b_field_tor_vacuum_r, :data)
-            bR = dd.tf.b_field_tor_vacuum_r.data
+        if hasdata(dd.tf.b_field_phi_vacuum_r, :data)
+            bR = dd.tf.b_field_phi_vacuum_r.data
             return [bR[1]; bR; bR[end]] ./ tf.r0
         else
             return dd.equilibrium.vacuum_toroidal_field.b0
@@ -539,8 +539,8 @@ dyexp["pulse_schedule.tf.b_field_tor_vacuum.reference"] =
 
 dyexp["pulse_schedule.tf.time"] =
     (; dd, _...) -> begin
-        if hasdata(dd.tf.b_field_tor_vacuum_r, :data)
-            return [-Inf; dd.tf.b_field_tor_vacuum_r.time; Inf]
+        if hasdata(dd.tf.b_field_phi_vacuum_r, :data)
+            return [-Inf; dd.tf.b_field_phi_vacuum_r.time; Inf]
         else
             return dd.equilibrium.time
         end
