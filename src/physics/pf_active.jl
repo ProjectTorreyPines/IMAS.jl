@@ -168,8 +168,14 @@ function outline(element::Union{IMAS.pf_active__coil___element{T},IMAS.pf_passiv
 
     if geometry_type == :outline
         oute = element.geometry.outline
-        r = StaticArrays.SVector{length(oute.r)}(oute.r)
-        z = StaticArrays.SVector{length(oute.z)}(oute.z)
+        # closed contours repeat their first point (IMAS Data Dictionary 4): return the open polygon,
+        # as for the other geometry types
+        n = length(oute.r)
+        if n > 1 && oute.r[1] == oute.r[end] && oute.z[1] == oute.z[end]
+            n -= 1
+        end
+        r = StaticArrays.SVector{n}(oute.r[1:n])
+        z = StaticArrays.SVector{n}(oute.z[1:n])
 
     elseif geometry_type == :rectangle
         rect = element.geometry.rectangle
