@@ -140,3 +140,32 @@ function ech_resonance(eqt::IMAS.equilibrium__time_slice{T}) where {T<:Real}
         return (frequency=f_fundamental, harmonic=1, mode="O")
     end
 end
+
+"""
+    ec_wave_mode(beam::IMAS.ec_launchers__beam; time0::Float64=global_time(beam))
+
+Main wave mode launched by an EC beam at `time0`: 1 for the ordinary (O) mode, -1 for the extraordinary (X) mode,
+`nothing` when the beam polarization is not set
+
+NOTE: this is the Data Dictionary 3 `beam.mode`; DD4 stores the fraction of the power launched in O-mode
+(`beam.polarization.o_mode_fraction`) instead
+"""
+function ec_wave_mode(beam::IMAS.ec_launchers__beam; time0::Float64=global_time(beam))
+    if ismissing(beam.polarization, :o_mode_fraction)
+        return nothing
+    end
+    o_mode_fraction = get_time_array(beam.polarization, :o_mode_fraction, time0)
+    return o_mode_fraction >= 0.5 ? 1 : -1
+end
+
+"""
+    ec_wave_mode!(beam::IMAS.ec_launchers__beam, mode::Int)
+
+Set the beam polarization to pure O-mode (`mode=1`) or pure X-mode (`mode=-1`), constant in time
+"""
+function ec_wave_mode!(beam::IMAS.ec_launchers__beam{T}, mode::Int) where {T<:Real}
+    @assert mode in (1, -1) "EC wave mode must be 1 (O-mode) or -1 (X-mode)"
+    beam.polarization.time = [-Inf]
+    beam.polarization.o_mode_fraction = T[mode == 1 ? 1.0 : 0.0]
+    return beam
+end

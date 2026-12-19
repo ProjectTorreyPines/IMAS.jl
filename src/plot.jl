@@ -2543,10 +2543,11 @@ end
 function label(beam::IMAS.ec_launchers__beam)
     name = description_or_name(beam)
     freq = frequency(beam.frequency)
-    if ismissing(beam, :mode)
+    wave_mode = ec_wave_mode(beam)
+    if wave_mode === nothing
         mode = "?"
     else
-        mode = beam.mode == 1 ? "O" : "X"
+        mode = wave_mode == 1 ? "O" : "X"
     end
     if ismissing(beam, :steering_angle_pol)
         angle_pol = "?"
