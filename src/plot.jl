@@ -204,7 +204,7 @@ end
         @series begin
             label := ""
             if coil_names
-                series_annotations := [(coil.name, :center, :middle, :red, 6)]
+                series_annotations := [(description_or_name(coil), :center, :middle, :red, 6)]
             elseif coil_numbers
                 series_annotations := [(index(coil), :center, :middle, :red, 6)]
             else
@@ -256,7 +256,7 @@ end
 end
 
 @recipe function plot_circuit(circuit::IMAS.pf_active__circuit, supplies_labels::Vector{String}, coils_labels::Vector{String})
-    title_str = circuit.name
+    title_str = description_or_name(circuit)
     conn_matrix = circuit.connections
     num_supplies = length(supplies_labels)
     num_coils = length(coils_labels)
@@ -994,7 +994,7 @@ end
 
 @recipe function plot_divertors(target::IMAS.divertors__divertor___target)
     @series begin
-        label --> target.name
+        label --> description_or_name(target)
         target.tile
     end
 end
@@ -1009,7 +1009,7 @@ end
 
 @recipe function plot_divertors(tile::IMAS.divertors__divertor___target___tile)
     @series begin
-        label --> tile.name
+        label --> description_or_name(tile)
         tile.surface_outline
     end
 end
@@ -2541,7 +2541,7 @@ end
 #  ec_launchers  #
 #= ============ =#
 function label(beam::IMAS.ec_launchers__beam)
-    name = beam.name
+    name = description_or_name(beam)
     freq = frequency(beam.frequency)
     if ismissing(beam, :mode)
         mode = "?"
@@ -2655,9 +2655,9 @@ function label(unit::IMAS.nbi__unit)
     if !isempty(unit.beamlets_group) && !ismissing(unit.beamlets_group[1], :angle)
         angle_tor = unit.beamlets_group[1].direction * asin(unit.beamlets_group[1].tangency_radius / unit.beamlets_group[1].position.r) * 180 / pi
         angle_pol = unit.beamlets_group[1].angle
-        return "$(unit.name) (∠ₜ=$(@sprintf("%.0f", angle_tor))°, ∠ₚ=$(@sprintf("%.0f", angle_pol))°)"
+        return "$(description_or_name(unit)) (∠ₜ=$(@sprintf("%.0f", angle_tor))°, ∠ₚ=$(@sprintf("%.0f", angle_pol))°)"
     else
-        return unit.name
+        return description_or_name(unit)
     end
 end
 
@@ -3728,9 +3728,9 @@ end
         seriestype := :scatter
         marker := :square
         if probes_names
-            series_annotations := [(probe.name, :center, :middle, :red, 6)]
+            series_annotations := [(description_or_name(probe), :center, :middle, :red, 6)]
         end
-        label --> probe.name
+        label --> description_or_name(probe)
         [probe.position.r], [probe.position.z]
     end
 end
@@ -3825,7 +3825,7 @@ end
 
     @assert density_quantity in (:n_e_line_average, :n_e_line)
 
-    label --> ich.name
+    label --> description_or_name(ich)
 
     dd = top_dd(ich)
     if synthetic && dd !== nothing

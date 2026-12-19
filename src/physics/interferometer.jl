@@ -225,6 +225,9 @@ function ne_line(
         chout.n_e_line.time = times
         chout.n_e_line.data = Vector{T}(undef, n_times)
         chout.name = ch.name
+        if !ismissing(ch, :description)
+            chout.description = ch.description
+        end
 
         # fill line-of-sight for this channel
         fill!(chout.line_of_sight, ch.line_of_sight)

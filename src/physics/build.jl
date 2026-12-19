@@ -548,7 +548,8 @@ function first_wall!(wall::IMAS.wall{T}, r::AbstractVector{T}, z::AbstractVector
     oute = closed_polygon(r, z)
     d2d = resize!(wall.description_2d, "limiter.type.index" => 0) # there should be only one limiter with type.index=0
     unit = resize!(d2d.limiter.unit, 1)[1]
-    unit.name = "Contiguous first wall"
+    unit.name = "first_wall"
+    unit.description = "Contiguous first wall"
     unit.outline.r = collect(oute.r)
     unit.outline.z = collect(oute.z)
     return unit

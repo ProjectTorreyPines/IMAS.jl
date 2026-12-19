@@ -1,6 +1,26 @@
 document[Symbol("Physics pf_active")] = Symbol[]
 
 """
+    description_or_name(ids::IDS)
+
+Display name of a subsystem (coil, supply, circuit, beam, ...): its `description` when set, else its `name`, else ""
+
+NOTE: in Data Dictionary 4 `name` is the short identifier and `description` the longer name (DD3 `identifier` and `name`)
+"""
+function description_or_name(ids::IDS)
+    if hasfield(typeof(ids), :description) && !ismissing(ids, :description) && !isempty(ids.description)
+        return ids.description
+    elseif hasfield(typeof(ids), :name) && !ismissing(ids, :name)
+        return ids.name
+    else
+        return ""
+    end
+end
+
+@compat public description_or_name
+push!(document[Symbol("Physics pf_active")], :description_or_name)
+
+"""
     area(coil::IMAS.pf_active__coil)
 
 Returns cross sectional area of PF coils
