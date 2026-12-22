@@ -36,3 +36,21 @@ using Test
     # the sum over ions equals the sum of the per-ion pressures
     @test IMAS.pressure_thermal(cp1d.ion) ≈ sum(IMAS.pressure_thermal(ion) for ion in cp1d.ion[1:3])
 end
+
+@testset "H-mode blend keeps the separatrix value" begin
+    rho = collect(range(0.0, 1.0, 201))
+    for edge in (80.0, 110.0), ped in (500.0, 800.0), width in (0.04, 0.06, 0.08), core in (1500.0, 3000.0), method in (:shift, :scale)
+        profile = @. edge + core * (1.0 - rho^2)^1.2
+        blended = IMAS.blend_core_edge_Hmode(profile, rho, ped, width, 0.8, 0.85; method)
+        @test blended[end] ≈ edge
+        @test IMAS.interp1d(rho, blended)(0.9) ≈ ped
+        @test all(isfinite, blended) && all(>(0.0), blended)
+        @test all(<=(1e-8 * ped), diff(blended[rho.>=0.85]))
+    end
+
+    # pedestal height below the separatrix value: still finite and matched at rho=0.9
+    profile = @. 110.0 + 1500.0 * (1.0 - rho^2)^1.2
+    blended = IMAS.blend_core_edge_Hmode(profile, rho, 90.0, 0.06, 0.8, 0.85)
+    @test all(isfinite, blended)
+    @test IMAS.interp1d(rho, blended)(0.9) ≈ 90.0
+end
