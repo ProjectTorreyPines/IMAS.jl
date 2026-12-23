@@ -50,3 +50,19 @@ end
         @test IMAS.pedestal_finder(profile, x).width ≈ width rtol = 1E-2
     end
 end
+
+@testset "blend_core_edge_Hmode imposes the pedestal height at rho_height" begin
+    n = 201
+    rho = collect(range(0.0, 1.0, n))
+    profile = IMAS.Hmode_profiles(0.1, 1.0, 5.0, n, 1.5, 1.5, 0.08)
+    ped_height, ped_width = 2.0, 0.04
+    # default: height at rho = 0.9
+    blended = IMAS.blend_core_edge_Hmode(profile, rho, ped_height, ped_width, 0.75, 0.85)
+    @test IMAS.interp1d(rho, blended)(0.9) ≈ ped_height
+    # height at the top of the pedestal
+    rho_height = 1.0 - ped_width
+    blended = IMAS.blend_core_edge_Hmode(profile, rho, ped_height, ped_width, 0.75, 0.85; rho_height)
+    @test IMAS.interp1d(rho, blended)(rho_height) ≈ ped_height
+    @test IMAS.interp1d(rho, blended)(0.9) > ped_height
+    @test blended[end] < profile[end] * 1.5 # the separatrix value moves with the scaling, but stays small
+end
