@@ -170,6 +170,8 @@ push!(document[Symbol("Physics pedestal")], :blend_core_edge_Hmode)
         method::Symbol=:shift)
 
 Blends the core and pedestal for given profile to match ped_height, ped_width using nml_bound and ped_bound as blending boundaries
+
+The separatrix value `profile[end]` is preserved
 """
 function blend_core_edge_EPED(
     profile::AbstractVector{<:Real},
@@ -185,7 +187,7 @@ function blend_core_edge_EPED(
     # H-mode profile used for pedestal
     # NOTE: Note that we do not provide a core value as this causes the pedestal solution to depend on the core solution
     #       which breaks finding self-consistent core-pedestal solution through an optimizer
-    profile_ped = ped_height_at_09(rho, Hmode_profiles(profile[end], ped_height, length(rho), expin, expout, ped_width), ped_height)
+    profile_ped = _ped_height_at_09_fixed_edge(rho, Hmode_profiles(profile[end], ped_height, length(rho), expin, expout, ped_width), ped_height)
     return blend_core_edge(profile, profile_ped, rho, nml_bound, ped_bound; method)
 end
 
@@ -420,6 +422,19 @@ end
 
 @compat public ped_height_at_09
 push!(document[Symbol("Physics pedestal")], :ped_height_at_09)
+
+# Scales the part of the profile above its edge value, so that the profile is `ped_height` at rho=0.9 while
+# `profile[end]` does not change (`ped_height_at_09` scales the edge value too).
+# Falls back to `ped_height_at_09` when no positive scaling does this (e.g. `ped_height` below the edge value).
+function _ped_height_at_09_fixed_edge(rho::AbstractVector{<:Real}, profile::AbstractVector{<:Real}, ped_height::Real)
+    edge = profile[end]
+    scale = (ped_height - edge) / (interp1d(rho, profile).(0.9) - edge)
+    if isfinite(scale) && scale > 0.0
+        return edge .+ (profile .- edge) .* scale
+    else
+        return ped_height_at_09(rho, profile, ped_height)
+    end
+end
 
 """
     pedestal_tanh_width_half_maximum(rho::AbstractVector{T}, profile::AbstractVector{T}; rho_pedestal_full_height::Float64=0.9, tanh_width_to_09_factor::Float64=0.85)
